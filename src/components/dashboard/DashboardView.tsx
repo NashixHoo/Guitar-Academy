@@ -426,21 +426,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="flex items-center justify-between text-[11px] text-[#666672] dark:text-[#B8B3C0]">
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>Marco de Desbloqueio: 50.0%</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>Acesso Acadêmico Integral</span>
             </span>
 
-            {primaryProg.isFiftyPercentReached ? (
-              <span className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                <Unlock className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Catálogo de 5 instrumentos liberado por mérito!</span>
-              </span>
-            ) : (
-              <span className="font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                <Lock className="w-3.5 h-3.5 text-amber-600" />
-                <span>Restam {primaryProg.remainingActivitiesToFifty} aulas ({primaryProg.remainingPercentageToFifty}%) para liberar todos os instrumentos</span>
-              </span>
-            )}
+            <span className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+              <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Catálogo de 5 instrumentos totalmente liberado</span>
+            </span>
           </div>
 
           {accessSnapshot && accessSnapshot.activeGrants.length > 0 && (

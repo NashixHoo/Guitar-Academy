@@ -189,10 +189,6 @@ export function resolveStudentAccessSnapshot(
   );
 
   const primaryCourseId = getPrimaryCourseId(progress);
-  const primaryProg = calculateCourseProgress(primaryCourseId, progress);
-  const merit50Unlocked = isProgressCourseUnlocked('canonical', progress) && primaryProg.isFiftyPercentReached
-    ? true
-    : VALID_COURSE_IDS.some((cId) => calculateCourseProgress(cId, progress).isFiftyPercentReached);
 
   const activeGrants: CourseAccessGrant[] = [];
   const inactiveGrants: Array<CourseAccessGrant & { effectiveStatus: AccessGrantStatus }> = [];
@@ -223,18 +219,11 @@ export function resolveStudentAccessSnapshot(
       });
     }
 
-    // 2. Origens de progresso & regra dos 50% (preservada integralmente)
-    if (courseId === primaryCourseId) {
-      courseLevelOrigins.push({
-        source: 'progress_primary',
-        label: ACCESS_SOURCE_LABELS.progress_primary,
-      });
-    } else if (merit50Unlocked) {
-      courseLevelOrigins.push({
-        source: 'progress_merit_50',
-        label: ACCESS_SOURCE_LABELS.progress_merit_50,
-      });
-    }
+    // 2. Acesso acadêmico regular universal para todos os cursos oficiais do conservatório
+    courseLevelOrigins.push({
+      source: 'progress_primary',
+      label: ACCESS_SOURCE_LABELS.progress_primary,
+    });
 
     // 3. Matrículas em turmas com courseId correspondente
     for (const enr of enrollments) {

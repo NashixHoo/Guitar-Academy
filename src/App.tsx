@@ -24,6 +24,7 @@ import { SubNavBar } from './components/layout/SubNavBar';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { CurriculumView } from './components/curriculum/CurriculumView';
 import { LessonViewer } from './components/curriculum/LessonViewer';
+import { AcademicSummaryViewer } from './components/curriculum/AcademicSummaryViewer';
 import { PracticeRoutineView } from './components/routine/PracticeRoutineView';
 import { FretboardView } from './components/fretboard/FretboardView';
 import { ChordDictionaryView } from './components/chords/ChordDictionaryView';
@@ -414,22 +415,28 @@ function MainAppContent() {
       : SCREEN_TITLES[currentTab] || 'Anterior';
 
   // Localiza a aula ativa se selecionada (suporta os 5 instrumentos: Violão, Guitarra, Baixo, Teclado, Bateria)
-  const allLessons: Lesson[] = [
+  const fullLessons: Lesson[] = [
     ...CURRICULUM_LEVELS.flatMap((l) => l.lessons),
     ...SOLO_LESSONS,
     ...VIOLAO_LESSONS,
     ...(BASS_LESSONS as Lesson[]),
     ...(KEYBOARD_LESSONS as Lesson[]),
     ...(DRUMS_LESSONS as Lesson[]),
-    ...(getAllExpandedCurriculumModules().flatMap((m) => m.aulas) as unknown as Lesson[]),
   ];
   const activeLesson: Lesson | undefined = selectedLessonId
-    ? allLessons.find((l) => l.id === selectedLessonId)
+    ? fullLessons.find((l) => l.id === selectedLessonId)
     : undefined;
+
+  const academicSummaryLesson = !activeLesson && selectedLessonId
+    ? getAllExpandedCurriculumModules().flatMap(m => m.aulas.map(a => ({ ...a, moduleTitle: m.nome, moduleNumber: m.moduloNumero, instrumentId: m.instrumentId }))).find(a => a.id === selectedLessonId)
+    : null;
+
   const activeLessonAccess = activeLesson
     ? canStudentAccessLesson(effectiveAccessSnapshot, activeLesson.id)
+    : academicSummaryLesson
+    ? canStudentAccessLesson(effectiveAccessSnapshot, academicSummaryLesson.id)
     : null;
-  const isActiveLessonAllowed = Boolean(activeLesson && activeLessonAccess?.allowed);
+  const isActiveLessonAllowed = Boolean((activeLesson || academicSummaryLesson) && activeLessonAccess?.allowed);
 
   // FLUXO DE ENTRADA OBRIGATÓRIA:
   // 1. Apresentação da Splash Screen de abertura

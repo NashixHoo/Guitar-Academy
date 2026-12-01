@@ -59,7 +59,7 @@ export default defineConfig(({command}) => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: !isDev,
           type: 'module',
         },
       }),

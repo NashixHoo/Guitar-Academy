@@ -250,59 +250,15 @@ export function isCourseUnlocked(
   courseId: OfficialCourseId,
   progress: UserProgress | null | undefined
 ): boolean {
-  if (!progress) return courseId === 'violao';
-
-  const primaryCourseId = getPrimaryCourseId(progress);
-
-  if (courseId === primaryCourseId) {
-    return true;
-  }
-
-  const primaryProgress = calculateCourseProgress(primaryCourseId, progress);
-  if (primaryProgress.isFiftyPercentReached) {
-    return true;
-  }
-
-  const allCourses: OfficialCourseId[] = ['violao', 'guitarra', 'baixo', 'teclado', 'bateria'];
-  for (const cId of allCourses) {
-    if (cId !== courseId) {
-      const p = calculateCourseProgress(cId, progress);
-      if (p.isFiftyPercentReached) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return true;
 }
 
 export function canAccessCourse(
   courseId: OfficialCourseId,
   progress: UserProgress | null | undefined
 ): { allowed: boolean; reason?: string; progressDetail: CourseProgressDetail } {
-  const primaryCourseId = getPrimaryCourseId(progress);
-  const primaryProgress = calculateCourseProgress(primaryCourseId, progress);
-  const targetMeta = COURSE_METADATA_MAP[courseId];
-  const primaryMeta = COURSE_METADATA_MAP[primaryCourseId];
-
-  if (courseId === primaryCourseId) {
-    return {
-      allowed: true,
-      progressDetail: calculateCourseProgress(courseId, progress)
-    };
-  }
-
-  const unlocked = isCourseUnlocked(courseId, progress);
-  if (unlocked) {
-    return {
-      allowed: true,
-      progressDetail: calculateCourseProgress(courseId, progress)
-    };
-  }
-
   return {
-    allowed: false,
-    reason: `O curso completo de ${targetMeta.name} será desbloqueado automaticamente assim que você atingir 50% de conclusão no seu curso principal (${primaryMeta.name}). Progresso atual: ${primaryProgress.progressPercentage}% (${primaryProgress.remainingPercentageToFifty}% restantes).`,
+    allowed: true,
     progressDetail: calculateCourseProgress(courseId, progress)
   };
 }
@@ -325,7 +281,6 @@ export function getCatalogCoursesStatus(
   progress: UserProgress | null | undefined
 ): Record<OfficialCourseId, CatalogCourseStatus> {
   const primaryId = getPrimaryCourseId(progress);
-  const primaryProg = calculateCourseProgress(primaryId, progress);
   // Exibimos no catálogo principal os 5 instrumentos unificados: violao, guitarra, baixo, teclado, bateria
   const courseIds: OfficialCourseId[] = ['violao', 'guitarra', 'baixo', 'teclado', 'bateria'];
 
@@ -335,25 +290,19 @@ export function getCatalogCoursesStatus(
     const meta = COURSE_METADATA_MAP[cId];
     const isPrimary = cId === primaryId;
     const progDetail = calculateCourseProgress(cId, progress);
-    const unlocked = isCourseUnlocked(cId, progress);
-
-    let lockReason: string | undefined;
-    if (!unlocked) {
-      lockReason = `Requer 50% de conclusão no curso principal (${COURSE_METADATA_MAP[primaryId].name}). Progresso atual: ${primaryProg.progressPercentage}% (${primaryProg.remainingPercentageToFifty}% restantes).`;
-    }
 
     result[cId] = {
       courseId: cId,
       name: meta.name,
       instrumentName: meta.instrumentName,
       isPrimary,
-      isUnlocked: unlocked,
+      isUnlocked: true,
       completedLessons: progDetail.completedMandatoryActivities,
       totalLessons: progDetail.totalMandatoryActivities,
       progressPercentage: progDetail.progressPercentage,
       remainingPercentageToFifty: progDetail.remainingPercentageToFifty,
       remainingLessonsToFifty: progDetail.remainingActivitiesToFifty,
-      lockReason
+      lockReason: undefined
     };
   }
 

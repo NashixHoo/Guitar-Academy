@@ -243,7 +243,7 @@ export const ACADEMIC_CATALOG_INSTRUMENTS: CatalogInstrumentEntry[] = BUILT_CATA
 export const ACADEMIC_CATALOG_COURSES: Record<OfficialCourseId, CatalogCourseEntry> = BUILT_CATALOG.courses;
 export const ACADEMIC_CATALOG_COURSE_LIST: CatalogCourseEntry[] = BUILT_CATALOG.courseList;
 
-export const VALID_COURSE_IDS: OfficialCourseId[] = ['violao', 'canonical', 'solo', 'baixo', 'teclado', 'bateria'];
+export const VALID_COURSE_IDS: OfficialCourseId[] = ['violao', 'guitarra', 'canonical', 'solo', 'baixo', 'teclado', 'bateria'];
 export const VALID_INSTRUMENT_IDS: AcademicInstrumentId[] = ['violao', 'guitarra', 'baixo', 'teclado', 'bateria'];
 
 export function isValidCourseId(value: unknown): value is OfficialCourseId {

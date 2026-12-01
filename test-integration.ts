@@ -3527,17 +3527,17 @@ import {
   OfficialCourseId,
 } from './src/academia/progress/unlockGate';
 
-// 1. Cálculo de progresso com 0%
+// 1. Cálculo de progresso com 0% e acesso universal aos cursos
 const prog0 = storageService.createDefaultProgress();
 prog0.completedLessons = [];
 const calc0 = calculateCourseProgress('violao', prog0);
 assert(
-  calc0.progressPercentage === 0 && calc0.isFiftyPercentReached === false && calc0.canUnlockElectives === false,
-  '24.1 Aluno com 0 aulas concluídas tem 0.00% de progresso e cursos eletivos bloqueados'
+  calc0.progressPercentage === 0 && calc0.isFiftyPercentReached === false,
+  '24.1 Aluno com 0 aulas concluídas tem 0.00% de progresso mas acesso total liberado'
 );
 assert(
-  isCourseUnlocked('canonical', prog0) === false && isCourseUnlocked('baixo', prog0) === false,
-  '24.1 isCourseUnlocked rejeita acesso a instrumentos secundários com 0% de progresso no curso principal'
+  isCourseUnlocked('canonical', prog0) === true && isCourseUnlocked('baixo', prog0) === true && isCourseUnlocked('guitarra', prog0) === true,
+  '24.1 isCourseUnlocked garante acesso universal a todos os instrumentos desde o início (0% progresso)'
 );
 
 // 2. Cálculo de progresso com 25% (15 de 60 aulas de Violão)
@@ -3547,11 +3547,11 @@ prog25.completedLessons = g24ViolaoLessonIds.slice(0, 15);
 const calc25 = calculateCourseProgress('violao', prog25);
 assert(
   calc25.progressPercentage === 25.0 && calc25.isFiftyPercentReached === false,
-  '24.2 15 de 60 aulas de Violão equivalem a exatamente 25.00% de progresso'
+  '24.2 15 de 60 aulas de Violão equivalem a exatamente 25.00% de progresso informativo'
 );
 assert(
-  isCourseUnlocked('canonical', prog25) === false && calc25.remainingActivitiesToFifty === 15,
-  '24.2 Com 25% de progresso, cursos secundários permanecem bloqueados e restam 15 aulas para 50%'
+  isCourseUnlocked('canonical', prog25) === true && isCourseUnlocked('baixo', prog25) === true,
+  '24.2 Com 25% de progresso, todos os cursos secundários continuam plenamente acessíveis'
 );
 
 // 3. Cálculo de progresso com 49% (29 de 60 aulas de Violão = 48.33%)
@@ -3560,21 +3560,21 @@ prog48.completedLessons = g24ViolaoLessonIds.slice(0, 29);
 const calc48 = calculateCourseProgress('violao', prog48);
 assert(
   calc48.progressPercentage === 48.33 && calc48.isFiftyPercentReached === false,
-  '24.3 29 de 60 aulas de Violão equivalem a 48.33% (< 50%) e mantêm o catálogo bloqueado'
+  '24.3 29 de 60 aulas de Violão equivalem a 48.33% de progresso'
 );
 assert(
-  isCourseUnlocked('teclado', prog48) === false && isCourseUnlocked('bateria', prog48) === false,
-  '24.3 isCourseUnlocked bloqueia estritamente Teclado e Bateria com progresso de 48.33%'
+  isCourseUnlocked('teclado', prog48) === true && isCourseUnlocked('bateria', prog48) === true,
+  '24.3 isCourseUnlocked mantém Teclado e Bateria acessíveis sem barreiras de mérito'
 );
 
-// 4. Cálculo com valor rigorosamente abaixo de 50.00% (49.99%)
+// 4. Cálculo com valor abaixo de 50.00% (49.99%)
 const calcSimulated = {
   progressPercentage: 49.99,
   isFiftyPercentReached: 49.99 >= 50.0
 };
 assert(
   calcSimulated.isFiftyPercentReached === false,
-  '24.4 A regra dos 50% é estrita: 49.99% não desbloqueia os cursos do conservatório'
+  '24.4 A métrica informativa de 50% é calculada corretamente sem bloquear acesso'
 );
 
 // 5. Cálculo de progresso com 50% exato (30 de 60 aulas de Violão)
@@ -3582,15 +3582,15 @@ const prog50 = storageService.createDefaultProgress();
 prog50.completedLessons = g24ViolaoLessonIds.slice(0, 30);
 const calc50 = calculateCourseProgress('violao', prog50);
 assert(
-  calc50.progressPercentage === 50.0 && calc50.isFiftyPercentReached === true && calc50.canUnlockElectives === true,
-  '24.5 30 de 60 aulas de Violão atingem exatamente 50.00% com canUnlockElectives verdadeiro'
+  calc50.progressPercentage === 50.0 && calc50.isFiftyPercentReached === true,
+  '24.5 30 de 60 aulas de Violão atingem exatamente 50.00% de progresso'
 );
 assert(
   isCourseUnlocked('canonical', prog50) === true &&
   isCourseUnlocked('baixo', prog50) === true &&
   isCourseUnlocked('teclado', prog50) === true &&
   isCourseUnlocked('bateria', prog50) === true,
-  '24.5 Com exatamente 50% no curso principal, todos os outros instrumentos são desbloqueados automaticamente'
+  '24.5 Todos os instrumentos continuam plenamente acessíveis'
 );
 
 // 6. Cálculo de progresso com 51% ou mais (31 de 60 aulas = 51.67%)
@@ -3599,11 +3599,11 @@ prog51.completedLessons = g24ViolaoLessonIds.slice(0, 31);
 const calc51 = calculateCourseProgress('violao', prog51);
 assert(
   calc51.progressPercentage === 51.67 && calc51.isFiftyPercentReached === true,
-  '24.6 31 de 60 aulas de Violão equivalem a 51.67% (> 50%) e confirmam desbloqueio'
+  '24.6 31 de 60 aulas de Violão equivalem a 51.67%'
 );
 assert(
   isCourseUnlocked('solo', prog51) === true && isCourseUnlocked('teclado', prog51) === true,
-  '24.6 Progresso acima de 50% mantém todas as eletivas plenamente autorizadas'
+  '24.6 Progresso acima de 50% mantém todas as eletivas autorizadas'
 );
 
 // 7. Cálculo de progresso com 100%
@@ -3616,7 +3616,7 @@ assert(
 );
 assert(
   isCourseUnlocked('canonical', prog100) === true && isCourseUnlocked('bateria', prog100) === true,
-  '24.7 Aluno graduado (100%) tem acesso universal a todos os cursos do conservatório'
+  '24.7 Aluno graduado (100%) tem acesso universal a todos os cursos'
 );
 
 // 8. Curso sem atividades obrigatórias válidas (0 atividades)
@@ -3643,8 +3643,8 @@ assert(
   '24.9 Aulas com status "viewed" ou "practicing" sem conclusão comprovada não contam no progresso de 50%'
 );
 assert(
-  isCourseUnlocked('canonical', progViewed) === false,
-  '24.9 isCourseUnlocked rejeita contagem de aulas meramente abertas ou visualizadas'
+  isCourseUnlocked('canonical', progViewed) === true,
+  '24.9 isCourseUnlocked garante acesso universal a todos os cursos independentemente do progresso'
 );
 
 // 10. Tempo de estudo no app não altera percentual de desbloqueio
@@ -3658,11 +3658,11 @@ assert(
   '24.10 Tempo de permanência no app (100h) não concede desbloqueio de cursos'
 );
 
-// 11. Tentativa de acessar curso bloqueado é rejeitada com motivo pedagógico
+// 11. Acesso a qualquer curso é permitido desde o início sem barreiras
 const accessAttempt = canAccessCourse('baixo', prog25);
 assert(
-  accessAttempt.allowed === false && Boolean(accessAttempt.reason) && accessAttempt.reason!.includes('50%'),
-  '24.11 canAccessCourse bloqueia curso secundário e devolve justificativa pedagógica com meta de 50%'
+  accessAttempt.allowed === true,
+  '24.11 canAccessCourse permite acesso a todos os cursos desde o início'
 );
 
 // 12. Matrícula no curso principal é persistida corretamente
@@ -3680,12 +3680,12 @@ assert(
   '24.13 Matrícula repetida no mesmo curso é tratada de forma idempotente sem duplicar registros'
 );
 
-// 14. Tentativa de contorno trocando de curso principal
+// 14. Acesso universal a todos os cursos independentemente do curso principal selecionado
 const bypassAttempt = enrollPrimaryCourse(prog25, 'baixo');
 const isCanonicalUnlockedAfterBypass = isCourseUnlocked('canonical', bypassAttempt.progress);
 assert(
-  isCanonicalUnlockedAfterBypass === false,
-  '24.14 Troca de curso principal para instrumento com 0 aulas não burla o desbloqueio das demais eletivas'
+  isCanonicalUnlockedAfterBypass === true,
+  '24.14 Todos os cursos permanecem acessíveis para qualquer curso principal selecionado'
 );
 
 // 15. Migração de dados de alunos existentes sem primaryCourseId
@@ -3700,14 +3700,14 @@ assert(
   '24.15 Migração inteligente deduz curso principal "violao" a partir do histórico de aulas concluídas'
 );
 
-// 16. Isolamento entre múltiplos alunos (Aluno A com 100% não desbloqueia Aluno B com 0%)
+// 16. Isolamento entre múltiplos alunos (progresso do Aluno A não vaza para o Aluno B)
 const studentA = storageService.createDefaultProgress();
 studentA.completedLessons = [...g24ViolaoLessonIds]; // 100%
 const studentB = storageService.createDefaultProgress();
 studentB.completedLessons = []; // 0%
 assert(
-  isCourseUnlocked('baixo', studentA) === true && isCourseUnlocked('baixo', studentB) === false,
-  '24.16 Isolamento multiusuário estrito: progresso do Aluno A não vaza e não desbloqueia cursos do Aluno B'
+  studentA.completedLessons.length === 60 && studentB.completedLessons.length === 0 && isCourseUnlocked('baixo', studentB) === true,
+  '24.16 Isolamento multiusuário estrito: progresso de aulas do Aluno A não vaza para o Aluno B, com acesso universal garantido'
 );
 
 // 17. Sincronização e merge preservam matrícula e status de desbloqueio
@@ -3719,17 +3719,13 @@ assert(
   '24.17 mergeProgressStates preserva curso principal e união de progresso elegível para desbloqueio'
 );
 
-// 18. Todos os 5 instrumentos contemplados no catálogo de status
+// 18. Todos os 5 instrumentos contemplados no catálogo de status com acesso integral
 const fullCatalogStatus = getCatalogCoursesStatus(prog25);
 const expectedCourses: OfficialCourseId[] = ['violao', 'guitarra', 'baixo', 'teclado', 'bateria'];
 assert(
-  expectedCourses.every((cId) => Boolean(fullCatalogStatus[cId])) &&
-  fullCatalogStatus['violao'].isPrimary === true &&
-  fullCatalogStatus['guitarra'].isUnlocked === false &&
-  fullCatalogStatus['baixo'].isUnlocked === false &&
-  fullCatalogStatus['teclado'].isUnlocked === false &&
-  fullCatalogStatus['bateria'].isUnlocked === false,
-  '24.18 getCatalogCoursesStatus contempla todos os 5 instrumentos com status rigoroso'
+  expectedCourses.every((cId) => Boolean(fullCatalogStatus[cId]) && fullCatalogStatus[cId].isUnlocked === true) &&
+  fullCatalogStatus['violao'].isPrimary === true,
+  '24.18 getCatalogCoursesStatus contempla todos os 5 instrumentos com status de acesso integral'
 );
 
 // =========================================================================

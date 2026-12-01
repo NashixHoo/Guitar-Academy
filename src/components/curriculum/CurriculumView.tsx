@@ -147,26 +147,15 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
               </h1>
             </div>
             <p className="text-xs sm:text-sm text-[#666672] dark:text-[#B8B3C0] mt-1 font-medium">
-              Formação musical acadêmica estruturada em 5 instrumentos com progressão progressiva e desbloqueio por mérito (300 aulas).
+              Formação musical acadêmica estruturada em 5 instrumentos oficiais e 300 aulas com acesso integral para usuários autenticados.
             </p>
           </div>
 
           <div className="flex items-center gap-2 bg-[#F8F7F4] dark:bg-[#1A1A20] px-3 py-1.5 rounded-xl border border-[#D9D9D9] dark:border-[#33333E] self-start sm:self-auto">
-            {primaryStatus.isUnlocked && primaryStatus.progressPercentage >= 50 ? (
-              <>
-                <Unlock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                  Catálogo 100% Desbloqueado
-                </span>
-              </>
-            ) : (
-              <>
-                <Lock className="w-3.5 h-3.5 text-[#7B1E2B] dark:text-[#FF6B81]" />
-                <span className="text-xs font-bold text-[#25252A] dark:text-[#F8F7F4]">
-                  Desbloqueio Geral: {primaryStatus.progressPercentage}% / 50%
-                </span>
-              </>
-            )}
+            <Unlock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              Catálogo 100% Desbloqueado
+            </span>
           </div>
         </div>
 
@@ -249,17 +238,9 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                     <span className={`font-mono-code font-bold ${
                       isSelected
                         ? 'text-white'
-                        : effCourseAccess.fullCourseUnlocked
-                        ? 'text-[#7B1E2B] dark:text-[#FF6B81]'
-                        : effCourseAccess.partialAccess
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-amber-700 dark:text-amber-400'
+                        : 'text-[#7B1E2B] dark:text-[#FF6B81]'
                     }`}>
-                      {effCourseAccess.fullCourseUnlocked
-                        ? `${status?.progressPercentage || 0}%`
-                        : effCourseAccess.partialAccess
-                        ? `${effCourse.unlockedLessonIds.length}/60`
-                        : '50% nec.'}
+                      {`${status?.progressPercentage || 0}%`}
                     </span>
                   </div>
                 </div>
