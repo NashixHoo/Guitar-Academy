@@ -16,6 +16,7 @@ import { VIOLAO_LESSONS } from './data/violaoCourse';
 import { BASS_LESSONS } from './data/bassCourse';
 import { KEYBOARD_LESSONS } from './data/keyboardCourse';
 import { DRUMS_LESSONS } from './data/drumsCourse';
+import { getAllExpandedCurriculumModules } from './academia/curriculo/mestreCurriculumRegistry';
 import { Header } from './components/layout/Header';
 import { Navigation } from './components/layout/Navigation';
 import { BottomNavigation } from './components/layout/BottomNavigation';
@@ -420,6 +421,7 @@ function MainAppContent() {
     ...(BASS_LESSONS as Lesson[]),
     ...(KEYBOARD_LESSONS as Lesson[]),
     ...(DRUMS_LESSONS as Lesson[]),
+    ...(getAllExpandedCurriculumModules().flatMap((m) => m.aulas) as unknown as Lesson[]),
   ];
   const activeLesson: Lesson | undefined = selectedLessonId
     ? allLessons.find((l) => l.id === selectedLessonId)

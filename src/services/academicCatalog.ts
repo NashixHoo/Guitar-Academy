@@ -5,15 +5,19 @@
 // do projeto (ZERO IDs inventados).
 // =========================================================================
 
-import { OFFICIAL_COURSES, OFFICIAL_INSTRUMENTS } from '../academia/curriculo/mestreCurriculumRegistry';
+import { 
+  OFFICIAL_COURSES, 
+  OFFICIAL_INSTRUMENTS, 
+  VIOLAO_CURRICULUM_MODULES,
+  getGuitarCurriculumModules,
+  BAIXO_CURRICULUM_MODULES,
+  TECLADO_CURRICULUM_MODULES,
+  BATERIA_CURRICULUM_MODULES
+} from '../academia/curriculo/mestreCurriculumRegistry';
 import type { AcademicInstrument, AcademicInstrumentId } from '../academia/core/types';
 import type { OfficialCourseId } from '../academia/progress/unlockGate';
-import { VIOLAO_MODULES } from '../data/violaoCourse';
 import { CURRICULUM_LEVELS } from '../data/curriculum';
 import { SOLO_COURSE_STAGES } from '../data/soloCourse';
-import { BASS_COURSE_LEVELS } from '../data/bassCourse';
-import { KEYBOARD_COURSE_LEVELS } from '../data/keyboardCourse';
-import { DRUMS_COURSE_LEVELS } from '../data/drumsCourse';
 import type {
   AccessGrantScopeType,
   AccessGrantSource,
@@ -76,17 +80,36 @@ function buildCatalog(): {
     courseId: OfficialCourseId,
     rawModules: Array<{
       id: string;
-      moduleNumber: number;
+      moduleNumber?: number;
+      moduloNumero?: number;
       levelNumber?: number;
-      title: string;
-      subtitle: string;
-      badge: string;
-      lessons: Array<{
+      nivel?: number;
+      title?: string;
+      nome?: string;
+      subtitle?: string;
+      objetivoAcademico?: string;
+      badge?: string;
+      lessons?: Array<{
         id: string;
-        lessonNumber: number;
-        title: string;
-        subtitle: string;
-        estimatedMinutes: number;
+        lessonNumber?: number;
+        numero?: number;
+        title?: string;
+        titulo?: string;
+        subtitle?: string;
+        subtitulo?: string;
+        estimatedMinutes?: number;
+        duracaoMinutos?: number;
+      }>;
+      aulas?: Array<{
+        id: string;
+        lessonNumber?: number;
+        numero?: number;
+        title?: string;
+        titulo?: string;
+        subtitle?: string;
+        subtitulo?: string;
+        estimatedMinutes?: number;
+        duracaoMinutos?: number;
       }>;
     }>
   ) => {
@@ -101,20 +124,31 @@ function buildCatalog(): {
     let orderCursor = 0;
 
     for (const mod of rawModules) {
+      const modNumber = mod.moduleNumber ?? mod.moduloNumero ?? 1;
+      const modTitle = mod.title ?? mod.nome ?? `Módulo ${modNumber}`;
+      const modSubtitle = mod.subtitle ?? mod.objetivoAcademico ?? '';
+      const modBadge = mod.badge ?? `Mod ${modNumber}`;
+      const modLessonsRaw = mod.lessons ?? mod.aulas ?? [];
+
       const modLessons: CatalogLessonEntry[] = [];
-      for (const l of mod.lessons) {
+      for (const l of modLessonsRaw) {
+        const lNum = l.lessonNumber ?? l.numero ?? 1;
+        const lTitle = l.title ?? l.titulo ?? 'Aula';
+        const lSubtitle = l.subtitle ?? l.subtitulo ?? '';
+        const lMinutes = l.estimatedMinutes ?? l.duracaoMinutos ?? 25;
+
         const entry: CatalogLessonEntry = {
           id: l.id,
           courseId,
           instrumentId,
           moduleId: mod.id,
-          moduleNumber: mod.moduleNumber,
-          moduleTitle: mod.title,
-          lessonNumber: l.lessonNumber,
+          moduleNumber: modNumber,
+          moduleTitle: modTitle,
+          lessonNumber: lNum,
           orderIndex: orderCursor++,
-          title: l.title,
-          subtitle: l.subtitle,
-          estimatedMinutes: l.estimatedMinutes,
+          title: lTitle,
+          subtitle: lSubtitle,
+          estimatedMinutes: lMinutes,
         };
         modLessons.push(entry);
         flatLessons.push(entry);
@@ -123,11 +157,11 @@ function buildCatalog(): {
         id: mod.id,
         courseId,
         instrumentId,
-        moduleNumber: mod.moduleNumber,
-        levelNumber: mod.levelNumber,
-        title: mod.title,
-        subtitle: mod.subtitle,
-        badge: mod.badge,
+        moduleNumber: modNumber,
+        levelNumber: mod.levelNumber ?? mod.nivel,
+        title: modTitle,
+        subtitle: modSubtitle,
+        badge: modBadge,
         lessons: modLessons,
       });
     }
@@ -146,19 +180,21 @@ function buildCatalog(): {
   };
 
   // 1. Violão (10 Módulos, 60 aulas)
-  registerCourse(
-    'violao',
-    VIOLAO_MODULES.map((m) => ({
-      id: m.id,
-      moduleNumber: m.moduleNumber,
-      title: m.title,
-      subtitle: m.subtitle,
-      badge: m.badge,
-      lessons: m.lessons,
-    }))
-  );
+  registerCourse('violao', VIOLAO_CURRICULUM_MODULES);
 
-  // 2. Guitarra Canônica (6 Níveis, 18 aulas)
+  // 2. Guitarra Unificada (10 Módulos, 60 aulas)
+  registerCourse('guitarra', getGuitarCurriculumModules());
+
+  // 3. Contrabaixo Elétrico (10 Módulos, 60 aulas)
+  registerCourse('baixo', BAIXO_CURRICULUM_MODULES);
+
+  // 4. Teclado e Piano (10 Módulos, 60 aulas)
+  registerCourse('teclado', TECLADO_CURRICULUM_MODULES);
+
+  // 5. Bateria e Prática Rítmica (10 Módulos, 60 aulas)
+  registerCourse('bateria', BATERIA_CURRICULUM_MODULES);
+
+  // Aliases históricos (canonical, solo) para retrocompatibilidade de concessões
   registerCourse(
     'canonical',
     CURRICULUM_LEVELS.map((lvl) => ({
@@ -171,8 +207,6 @@ function buildCatalog(): {
       lessons: lvl.lessons,
     }))
   );
-
-  // 3. Guitarra Solo (5 Etapas, 20 aulas)
   registerCourse(
     'solo',
     SOLO_COURSE_STAGES.map((stg) => ({
@@ -185,52 +219,9 @@ function buildCatalog(): {
     }))
   );
 
-  // 4. Contrabaixo Elétrico (6 Módulos/Níveis, 18 aulas) — alinhado a baixoCurriculum.ts (`baixo-mod-0`..`5`)
-  registerCourse(
-    'baixo',
-    BASS_COURSE_LEVELS.map((lvl) => ({
-      id: `baixo-mod-${lvl.level}`,
-      moduleNumber: lvl.level + 1,
-      levelNumber: lvl.level,
-      title: lvl.name,
-      subtitle: lvl.subtitle,
-      badge: lvl.badge,
-      lessons: lvl.lessons,
-    }))
-  );
-
-  // 5. Teclado e Piano (6 Módulos/Níveis, 18 aulas) — alinhado a tecladoCurriculum.ts (`teclado-mod-0`..`5`)
-  registerCourse(
-    'teclado',
-    KEYBOARD_COURSE_LEVELS.map((lvl) => ({
-      id: `teclado-mod-${lvl.level}`,
-      moduleNumber: lvl.level + 1,
-      levelNumber: lvl.level,
-      title: lvl.name,
-      subtitle: lvl.subtitle,
-      badge: lvl.badge,
-      lessons: lvl.lessons,
-    }))
-  );
-
-  // 6. Bateria e Prática Rítmica (6 Módulos/Níveis, 18 aulas) — alinhado a bateriaCurriculum.ts (`bateria-mod-0`..`5`)
-  registerCourse(
-    'bateria',
-    DRUMS_COURSE_LEVELS.map((lvl) => ({
-      id: `bateria-mod-${lvl.level}`,
-      moduleNumber: lvl.level + 1,
-      levelNumber: lvl.level,
-      title: lvl.name,
-      subtitle: lvl.subtitle,
-      badge: lvl.badge,
-      lessons: lvl.lessons,
-    }))
-  );
-
   const courseList: CatalogCourseEntry[] = [
     courseMap.violao,
-    courseMap.canonical,
-    courseMap.solo,
+    courseMap.guitarra,
     courseMap.baixo,
     courseMap.teclado,
     courseMap.bateria,

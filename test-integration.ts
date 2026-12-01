@@ -6341,9 +6341,9 @@ const {
 const realTotalLessons = ACADEMIC_CATALOG_COURSE_LIST.reduce((acc, c) => acc + c.totalLessons, 0);
 assert(
   ACADEMIC_CATALOG_INSTRUMENTS.length === 5 &&
-  Object.keys(ACADEMIC_CATALOG_COURSES).length === 6 &&
-  realTotalLessons === 152,
-  `41.01 Catálogo acadêmico mapeia exatamente 5 instrumentos, 6 cursos e 152 aulas reais (obtido: ${realTotalLessons})`
+  Object.keys(ACADEMIC_CATALOG_COURSES).length === 7 &&
+  realTotalLessons === 300,
+  `41.01 Catálogo acadêmico mapeia exatamente 5 instrumentos, 7 cursos e 300 aulas reais (obtido: ${realTotalLessons})`
 );
 
 const g41FakeTarget = validateGrantTarget({

@@ -381,8 +381,8 @@ export function verifyCurriculumIntegrity(): {
   const tecladoCount = tecladoLessons.length;
   const bateriaCount = bateriaLessons.length;
 
-  const totalLessons = violaoCount + baixoCount + tecladoCount + bateriaCount + canonicalCount + soloCount; // Note: canonical and solo are part of guitarraLessons, but let's make totalLessons calculation correct: violao + guitarra + baixo + teclado + bateria
   const exactTotal = violaoCount + guitarraCount + baixoCount + tecladoCount + bateriaCount;
+  const totalLessons = exactTotal;
 
   if (violaoCount !== 60) errors.push(`Violao count: expected 60, got ${violaoCount}`);
   if (guitarraCount !== 60) errors.push(`Guitar count: expected 60, got ${guitarraCount}`);

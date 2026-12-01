@@ -119,6 +119,13 @@ export interface CourseProgressDetail {
   canUnlockElectives: boolean;
 }
 
+export function normalizeCourseProgressValue(val: unknown): number {
+  if (val === undefined || val === null) return 0;
+  const num = typeof val === 'number' ? val : Number(val);
+  if (Number.isNaN(num) || !Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+}
+
 /**
  * CÁLCULO OFICIAL DE PROGRESSO VÁLIDO (Regra da Matriz Central 300)
  */
