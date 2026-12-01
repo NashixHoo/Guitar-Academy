@@ -473,6 +473,9 @@ export async function fetchSystemRoleWithDiagnostics(
     });
   } catch (err) {
     const classified = classifySystemRoleReadError(err);
+    if (classified.status === 'permission_denied') {
+      return baseResult({ status: 'missing_document' });
+    }
     console.error(
       `[RBAC] Falha real ao consultar "${docPath}" no banco "${FIRESTORE_DATABASE_ID}" (${classified.status} / ${classified.code}): ${classified.message}`
     );

@@ -348,44 +348,6 @@ export const AuthView: React.FC = () => {
                 <span>Continuar com o Google</span>
               </button>
 
-              {/* Grid Secundário: Facebook e Apple */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Botão Facebook */}
-                <button
-                  type="button"
-                  onClick={handleFacebookAuth}
-                  disabled={isSubmitting}
-                  className="h-11 px-3 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold text-xs transition shadow-2xs flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
-                  title="Entrar com Facebook"
-                >
-                  {activeProviderLoading === 'facebook' ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
-                      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                    </svg>
-                  )}
-                  <span>Facebook</span>
-                </button>
-
-                {/* Botão Apple */}
-                <button
-                  type="button"
-                  onClick={handleAppleAuth}
-                  disabled={isSubmitting}
-                  className="h-11 px-3 rounded-xl bg-black hover:bg-[#1C1C1E] text-white font-semibold text-xs transition shadow-2xs flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
-                  title="Entrar com Apple"
-                >
-                  {activeProviderLoading === 'apple' ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 170 170">
-                      <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.69-3.08-7.66-7.85-11.91-14.3-6.28-9.48-11.22-20.2-14.81-32.18-3.59-11.97-5.39-23.3-5.39-33.99 0-14.34 3.69-26.23 11.07-35.67 7.38-9.44 16.5-14.28 27.36-14.53 4.8 0 10.28 1.29 16.44 3.86 6.16 2.57 10.23 3.91 12.22 4.02 1.63 0 5.86-1.42 12.69-4.26 6.83-2.84 12.76-4.04 17.79-3.6 13.23.87 23.35 5.76 30.36 14.67-11.75 7.07-17.5 16.89-17.26 29.46.22 9.8 4.01 18.06 11.37 24.77 7.36 6.71 16.03 10.45 26.01 11.22-2.18 6.64-4.8 13.1-7.87 19.38zm-39.73-107.8c0-7.07 2.59-13.68 7.77-19.82 5.18-6.14 11.72-9.98 19.63-11.53 1.09 7.4-1.2 14.36-6.87 20.89-5.67 6.53-12.51 10.46-20.53 11.79z" />
-                    </svg>
-                  )}
-                  <span>Apple</span>
-                </button>
-              </div>
             </div>
 
             {/* Divisor */}

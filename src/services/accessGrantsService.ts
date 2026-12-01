@@ -158,8 +158,7 @@ async function loadStudentAccessServerless(
     grants = grantsSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Record<string, any>) }) as CourseAccessGrant)
       .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, grantsPath);
+  } catch {
     grants = [];
   }
 
@@ -170,8 +169,8 @@ async function loadStudentAccessServerless(
     placements = placementsSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Record<string, any>) }) as StudentAcademicPlacement)
       .sort((a, b) => Date.parse(b.updatedAt || '') - Date.parse(a.updatedAt || ''));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, placementsPath);
+  } catch {
+    placements = [];
   }
 
   // Enriquecimento opcional para painel administrativo
