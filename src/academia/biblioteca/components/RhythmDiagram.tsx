@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RhythmPattern } from '../types/rhythmTypes';
-import { Disc, Play } from 'lucide-react';
+import { Disc, Play, Sparkles } from 'lucide-react';
 import { audioEngine } from '../../../audio/audioEngine';
 
 interface RhythmDiagramProps {
@@ -8,10 +8,25 @@ interface RhythmDiagramProps {
 }
 
 export const RhythmDiagram: React.FC<RhythmDiagramProps> = ({ rhythm }) => {
+  const [isPlaying, setIsPlaying] = useState(false);
+
   const handlePlayRhythm = () => {
-    // Play subtle drum pulse
-    audioEngine.playGuitarNote(440, 0.2, 0.8);
-    setTimeout(() => audioEngine.playGuitarNote(220, 0.3, 0.8), 250);
+    setIsPlaying(true);
+    // Simula pulso rítmico com múltiplos sons de percussão (Kick = grave, Snare = médio/estalo, Hihat = agudo)
+    rhythm.events.forEach((ev, idx) => {
+      const delay = (ev.beat - 1) * 300;
+      setTimeout(() => {
+        if (ev.element === 'kick') {
+          audioEngine.playGuitarNote(80, 0.3, 0.9); // Bumbo grave
+        } else if (ev.element === 'snare') {
+          audioEngine.playGuitarNote(220, 0.2, 0.8); // Caixa
+        } else {
+          audioEngine.playGuitarNote(880, 0.1, 0.5); // Chimbal agudo
+        }
+      }, delay);
+    });
+
+    setTimeout(() => setIsPlaying(false), rhythm.events.length * 300 + 200);
   };
 
   return (
@@ -42,7 +57,7 @@ export const RhythmDiagram: React.FC<RhythmDiagramProps> = ({ rhythm }) => {
           </span>
           <div className="flex gap-2 font-mono-code font-black text-sm text-[#7B1E2B]">
             {rhythm.rudimentSticking.map((hand, hIdx) => (
-              <span key={`stick-${hIdx}`} className="px-2 py-1 bg-white rounded-md border border-[#D9D9D9] shadow-2xs">
+              <span key={`stick-${hIdx}`} className="px-2.5 py-1 bg-white rounded-md border border-[#D9D9D9] shadow-2xs">
                 {hand}
               </span>
             ))}
@@ -53,10 +68,11 @@ export const RhythmDiagram: React.FC<RhythmDiagramProps> = ({ rhythm }) => {
       <button
         type="button"
         onClick={handlePlayRhythm}
-        className="w-full flex items-center justify-center gap-2 min-h-[40px] py-2 px-4 bg-[#7B1E2B] hover:bg-[#B52A3A] text-white rounded-xl text-xs font-bold transition shadow-xs"
+        disabled={isPlaying}
+        className="w-full flex items-center justify-center gap-2 min-h-[40px] py-2 px-4 bg-[#7B1E2B] hover:bg-[#B52A3A] text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50"
       >
         <Play className="w-3.5 h-3.5 fill-current" />
-        <span>Ouvir Pulso Rítmico</span>
+        <span>{isPlaying ? 'Reproduzindo Groove...' : 'Ouvir Groove Rítmico Real'}</span>
       </button>
     </div>
   );

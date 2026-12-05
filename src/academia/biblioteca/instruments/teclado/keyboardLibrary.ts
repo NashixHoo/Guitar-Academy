@@ -1,3 +1,5 @@
+import { getKeyboardInversions, KeyboardVoicing } from '../../core/voicingEngine';
+
 export interface KeyboardChordData {
   id: string;
   symbol: string;
@@ -6,13 +8,7 @@ export interface KeyboardChordData {
   quality: string;
   category: string;
   notes: string[];
-  inversions: Array<{
-    inversionNumber: 0 | 1 | 2;
-    name: string;
-    notes: string[];
-    bassNote: string;
-    description: string;
-  }>;
+  inversions: KeyboardVoicing[];
   tips: string;
 }
 
@@ -25,29 +21,7 @@ export const KEYBOARD_CHORDS_LIBRARY: KeyboardChordData[] = [
     quality: 'maior',
     category: 'maior',
     notes: ['C', 'E', 'G'],
-    inversions: [
-      {
-        inversionNumber: 0,
-        name: 'Posição Fundamental',
-        notes: ['C', 'E', 'G'],
-        bassNote: 'C',
-        description: 'Dó no baixo, seguido de Mi e Sol (Dedos 1 - 3 - 5 na mão direita).'
-      },
-      {
-        inversionNumber: 1,
-        name: 'Primeira Inversão',
-        notes: ['E', 'G', 'C'],
-        bassNote: 'E',
-        description: 'Mi no baixo (nota mais grave), seguido de Sol e Dó.'
-      },
-      {
-        inversionNumber: 2,
-        name: 'Segunda Inversão',
-        notes: ['G', 'C', 'E'],
-        bassNote: 'G',
-        description: 'Sol no baixo (nota mais grave), seguido de Dó e Mi.'
-      }
-    ],
+    inversions: getKeyboardInversions('C', ''),
     tips: 'Pratique as inversões para conectar os acordes sem saltos bruscos entre as mãos.'
   },
   {
@@ -58,29 +32,29 @@ export const KEYBOARD_CHORDS_LIBRARY: KeyboardChordData[] = [
     quality: 'menor',
     category: 'menor',
     notes: ['A', 'C', 'E'],
-    inversions: [
-      {
-        inversionNumber: 0,
-        name: 'Posição Fundamental',
-        notes: ['A', 'C', 'E'],
-        bassNote: 'A',
-        description: 'Lá no baixo, Dó e Mi.'
-      },
-      {
-        inversionNumber: 1,
-        name: 'Primeira Inversão',
-        notes: ['C', 'E', 'A'],
-        bassNote: 'C',
-        description: 'Dó no baixo (nota mais grave), E e A.'
-      },
-      {
-        inversionNumber: 2,
-        name: 'Segunda Inversão',
-        notes: ['E', 'A', 'C'],
-        bassNote: 'E',
-        description: 'Mi no baixo (nota mais grave), A e C.'
-      }
-    ],
+    inversions: getKeyboardInversions('A', 'm'),
     tips: 'Acorde fundamental na tonalidade de Dó Maior / Lá Menor.'
+  },
+  {
+    id: 'g-major-keyboard',
+    symbol: 'G',
+    namePt: 'Sol Maior (Teclado)',
+    root: 'G',
+    quality: 'maior',
+    category: 'maior',
+    notes: ['G', 'B', 'D'],
+    inversions: getKeyboardInversions('G', ''),
+    tips: 'Acorde fundamental na dominante de Dó Maior.'
+  },
+  {
+    id: 'f-major-keyboard',
+    symbol: 'F',
+    namePt: 'Fá Maior (Teclado)',
+    root: 'F',
+    quality: 'maior',
+    category: 'maior',
+    notes: ['F', 'A', 'C'],
+    inversions: getKeyboardInversions('F', ''),
+    tips: 'Subdominante essencial em Dó Maior.'
   }
 ];

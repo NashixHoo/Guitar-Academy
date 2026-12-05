@@ -9,7 +9,7 @@ export const BASS_CHORDS_LIBRARY: ChordShapeData[] = [
     quality: 'maior',
     category: 'maior',
     formula: ['R', '5', '3'],
-    frets: [-1, 3, 5, 5], // 4 cordas: A, D, G
+    frets: [-1, 3, 5, 5], // A, D, G
     fingers: [0, 1, 3, 4],
     notes: ['C', 'G', 'E'],
     notesPt: ['Dó', 'Sol', 'Mi'],
@@ -45,5 +45,20 @@ export const BASS_CHORDS_LIBRARY: ChordShapeData[] = [
     notesPt: ['Lá', 'Lá'],
     description: 'Padrão percussivo de slap e pop com oitavas no baixo de 4 cordas.',
     tips: 'Polegar bate na 6ª/5ª corda e indicador puxa a oitava na 3ª/2ª corda.'
+  },
+  {
+    id: 'f-bass-triad',
+    symbol: 'F (Baixo 4 Cordas)',
+    namePt: 'Fá Tríade Fundamental',
+    root: 'F',
+    quality: 'maior',
+    category: 'maior',
+    formula: ['R', '5', '3'],
+    frets: [1, 3, 3, -1],
+    fingers: [1, 3, 4, 0],
+    notes: ['F', 'C', 'A'],
+    notesPt: ['Fá', 'Dó', 'Lá'],
+    description: 'Tríade de Fá na 1ª casa da corda E.',
+    tips: 'Mantenha sustentação uniforme.'
   }
 ];

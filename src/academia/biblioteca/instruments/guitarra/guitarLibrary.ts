@@ -48,6 +48,37 @@ export const GUITAR_CHORDS_LIBRARY: ChordShapeData[] = [
     tips: 'Shape móvel que pode ser transposto para qualquer casa.'
   },
   {
+    id: 'd5-power-chord',
+    symbol: 'D5',
+    namePt: 'Ré Power Chord',
+    root: 'D',
+    quality: 'power',
+    category: 'power',
+    formula: ['R', '5'],
+    frets: [-1, -1, 0, 2, 3, -1],
+    fingers: [0, 0, 0, 1, 3, 0],
+    notes: ['D', 'A'],
+    notesPt: ['Ré', 'Lá'],
+    description: 'Power chord na 4ª corda solta.',
+    tips: 'Ataque preciso com palhetada para baixo.'
+  },
+  {
+    id: 'g5-power-chord',
+    symbol: 'G5',
+    namePt: 'Sol Power Chord',
+    root: 'G',
+    quality: 'power',
+    category: 'power',
+    formula: ['R', '5'],
+    frets: [3, 5, 5, -1, -1, -1],
+    fingers: [1, 3, 4, 0, 0, 0],
+    baseFret: 3,
+    notes: ['G', 'D'],
+    notesPt: ['Sol', 'Ré'],
+    description: 'Power chord na 6ª corda na 3ª casa.',
+    tips: 'Formato padrão para rock pesado.'
+  },
+  {
     id: 'g-triad-high',
     symbol: 'G (Tríade Aguda)',
     namePt: 'Sol Maior (Cordas Agudas)',
