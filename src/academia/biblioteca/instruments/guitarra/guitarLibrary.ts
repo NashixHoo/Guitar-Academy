@@ -1,0 +1,82 @@
+import { ChordShapeData } from '../../types/chordTypes';
+
+export const GUITAR_CHORDS_LIBRARY: ChordShapeData[] = [
+  {
+    id: 'e5-power-chord',
+    symbol: 'E5',
+    namePt: 'Mi Power Chord',
+    root: 'E',
+    quality: 'power',
+    category: 'power',
+    formula: ['R', '5'],
+    frets: [0, 2, 2, -1, -1, -1],
+    fingers: [0, 1, 2, 0, 0, 0],
+    notes: ['E', 'B'],
+    notesPt: ['Mi', 'Sol'],
+    description: 'Power chord fundamental na 6ª corda solta.',
+    tips: 'Ideal para riffs de rock e metal com distorção.'
+  },
+  {
+    id: 'a5-power-chord',
+    symbol: 'A5',
+    namePt: 'Lá Power Chord',
+    root: 'A',
+    quality: 'power',
+    category: 'power',
+    formula: ['R', '5'],
+    frets: [-1, 0, 2, 2, -1, -1],
+    fingers: [0, 0, 1, 2, 0, 0],
+    notes: ['A', 'E'],
+    notesPt: ['Lá', 'Mi'],
+    description: 'Power chord na 5ª corda solta.',
+    tips: 'Abafe a 6ª corda encostando levemente o polegar.'
+  },
+  {
+    id: 'c5-power-chord-movel',
+    symbol: 'C5',
+    namePt: 'Dó Power Chord Móvel',
+    root: 'C',
+    quality: 'power',
+    category: 'power',
+    formula: ['R', '5', '8'],
+    frets: [-1, 3, 5, 5, -1, -1],
+    fingers: [0, 1, 3, 4, 0, 0],
+    baseFret: 3,
+    notes: ['C', 'G', 'C'],
+    notesPt: ['Dó', 'Sol', 'Dó'],
+    description: 'Power chord de três notas na 5ª corda (com oitava dobrada).',
+    tips: 'Shape móvel que pode ser transposto para qualquer casa.'
+  },
+  {
+    id: 'g-triad-high',
+    symbol: 'G (Tríade Aguda)',
+    namePt: 'Sol Maior (Cordas Agudas)',
+    root: 'G',
+    quality: 'maior',
+    category: 'maior',
+    formula: ['3', '5', 'R'],
+    frets: [-1, -1, -1, 5, 4, 3],
+    fingers: [0, 0, 0, 3, 2, 1],
+    baseFret: 3,
+    notes: ['B', 'D', 'G'],
+    notesPt: ['Si', 'Ré', 'Sol'],
+    description: 'Tríade em inversão nas cordas 3ª, 2ª e 1ª.',
+    tips: 'Excelente para solos melódicos e bases limpas no funk/pop.'
+  },
+  {
+    id: 'c-maj7-drop2',
+    symbol: 'Cmaj7 (Drop 2)',
+    namePt: 'Dó com Sétima Maior (Drop 2)',
+    root: 'C',
+    quality: 'maj7',
+    category: 'extensoes',
+    formula: ['3', '5', '7', 'R'],
+    frets: [-1, 3, 2, 4, 5, -1],
+    fingers: [0, 2, 1, 3, 4, 0],
+    baseFret: 2,
+    notes: ['E', 'G', 'B', 'C'],
+    notesPt: ['Mi', 'Sol', 'Si', 'Dó'],
+    description: 'Voicing profissional Drop 2 nas cordas centrais.',
+    tips: 'Essencial para jazz e bossa nova na guitarra elétrica.'
+  }
+];

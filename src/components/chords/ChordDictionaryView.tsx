@@ -6,9 +6,10 @@ import { CHROMATIC_NOTES, CIPHER_TO_PT, STANDARD_TUNING, getFretNote } from '../
 import { ChordEngine } from '../../chords/chord-engine';
 import { audioEngine } from '../../audio/audioEngine';
 import { useChordModal } from '../../contexts/ChordModalContext';
-import { Search, BookOpen, Star, Sparkles, Layers, CheckCircle2, AlertCircle, Volume2, Music, Wand2, Maximize2 } from 'lucide-react';
+import { Search, BookOpen, Star, Sparkles, Layers, CheckCircle2, AlertCircle, Volume2, Music, Wand2, Maximize2, Guitar } from 'lucide-react';
 import { IllustrativeCard } from '../common/IllustrativeCard';
 import { SCREEN_ARTWORKS } from '../../data/visualGallery';
+import { MusicalLibrary } from '../../academia/biblioteca/components/MusicalLibrary';
 
 interface ChordDictionaryViewProps {
   favoriteChords: string[];
@@ -23,7 +24,7 @@ export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
   initialSearchTerm,
   initialChordId,
 }) => {
-  const [activeTabMode, setActiveTabMode] = useState<'dictionary' | 'reverse' | 'caged' | 'validator' | 'lab' | 'sonorities'>('dictionary');
+  const [activeTabMode, setActiveTabMode] = useState<'dictionary' | 'reverse' | 'caged' | 'validator' | 'lab' | 'sonorities' | 'multinstrument'>('dictionary');
   const [searchTerm, setSearchTerm] = useState(initialSearchTerm || '');
   const [selectedRoot, setSelectedRoot] = useState<NoteCipher | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<ChordType | 'ALL'>('ALL');
@@ -417,8 +418,21 @@ export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Validador</span>
           </button>
+          <button
+            onClick={() => setActiveTabMode('multinstrument')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTabMode === 'multinstrument'
+                ? 'bg-[#7B1E2B] text-white shadow-xs'
+                : 'text-[#666672] hover:text-[#25252A]'
+            }`}
+          >
+            <Guitar className="w-3.5 h-3.5 text-[#B52A3A]" />
+            <span>Biblioteca 5 Instrumentos</span>
+          </button>
         </div>
       </div>
+
+      {activeTabMode === 'multinstrument' && <MusicalLibrary />}
 
       <IllustrativeCard artwork={SCREEN_ARTWORKS.chords} variant="strip" />
 
