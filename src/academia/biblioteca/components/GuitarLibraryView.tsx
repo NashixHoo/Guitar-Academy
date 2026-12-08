@@ -20,6 +20,8 @@ import {
   TWELVE_GUITAR_ROOTS,
 } from '../instruments/guitarra/guitarLibrary';
 import { spellChordNotes } from '../instruments/guitarra/guitarChordEngine';
+import { buildAdvancedCagedMap } from '../instruments/guitarra/guitarPracticeEngine';
+import { audioEngine } from '../../../audio/audioEngine';
 import { GuitarChordDiagram, GuitarDiagramLabelMode } from './GuitarChordDiagram';
 import { GuitarWholeNeckView } from './GuitarWholeNeckView';
 import {
@@ -31,6 +33,9 @@ import {
   EyeOff,
   Music2,
   ArrowLeft,
+  Compass,
+  Volume2,
+  Target,
 } from 'lucide-react';
 
 const PAGE_SIZE = 36;
@@ -71,6 +76,7 @@ export const GuitarLibraryView: React.FC<GuitarLibraryViewProps> = ({
 
   const [labelMode, setLabelMode] = useState<GuitarDiagramLabelMode>('fingers');
   const [showWholeNeck, setShowWholeNeck] = useState(true);
+  const [showCagedPanel, setShowCagedPanel] = useState(false);
   const [activeNeckPositionId, setActiveNeckPositionId] = useState<string | null>(
     initialTarget?.positionId || null
   );
@@ -175,6 +181,16 @@ export const GuitarLibraryView: React.FC<GuitarLibraryViewProps> = ({
     };
   }, [selectedRoot, selectedFamily, activePosition]);
 
+  const advancedCagedMap = useMemo(
+    () =>
+      buildAdvancedCagedMap(
+        activeTheoryContext.rootDef.cipher,
+        activeTheoryContext.formula.id,
+        tuningId
+      ),
+    [activeTheoryContext.rootDef.cipher, activeTheoryContext.formula.id, tuningId]
+  );
+
   const handleSearchChange = (value: string) => {
     setSearchTerm(value);
     setVisibleLimit(PAGE_SIZE);
@@ -267,6 +283,19 @@ export const GuitarLibraryView: React.FC<GuitarLibraryViewProps> = ({
 
             <button
               type="button"
+              onClick={() => setShowCagedPanel((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                showCagedPanel
+                  ? 'bg-[#7B1E2B] text-white border-[#7B1E2B]'
+                  : 'bg-white text-[#4D4D54] border-[#D9D9D9] hover:border-[#7B1E2B]'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              CAGED Avançado
+            </button>
+
+            <button
+              type="button"
               onClick={resetAllFilters}
               title="Restaurar filtros padrão"
               className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#F8F7F4] text-[#4D4D54] border border-[#D9D9D9] hover:text-[#7B1E2B] hover:border-[#7B1E2B] transition-colors cursor-pointer"
@@ -340,7 +369,7 @@ export const GuitarLibraryView: React.FC<GuitarLibraryViewProps> = ({
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-mono-code font-bold uppercase tracking-wider text-[#666672]">
-              2. Categoria e Fórmula Harmônica (33 Famílias)
+              2. Categoria e Fórmula Harmônica (35 Famílias)
             </span>
             <div className="flex flex-wrap gap-1">
               {GUITAR_CATEGORY_GROUPS.map((cat) => (
@@ -584,14 +613,116 @@ export const GuitarLibraryView: React.FC<GuitarLibraryViewProps> = ({
         </div>
       </div>
 
-      {/* Whole-Neck View (0..17 frets) */}
+      {/* Whole-Neck View (0..17 frets + Note Explorer) */}
       {showWholeNeck && (
         <GuitarWholeNeckView
           root={activeTheoryContext.rootDef.cipher}
           formula={activeTheoryContext.formula}
           tuningId={tuningId}
           activePosition={activePosition}
+          onSelectChordTarget={(targetRoot, targetFamily, targetPosId) => {
+            setSearchTerm('');
+            setSelectedRoot(targetRoot);
+            setSelectedCategoryGroup('todas');
+            setSelectedFamily(targetFamily);
+            setSelectedRegion('todas');
+            setSelectedCaged('todas');
+            setSelectedVoicing('todos');
+            setSelectedStringGroup('todos');
+            setSelectedDifficulty('todas');
+            setActiveNeckPositionId(targetPosId || null);
+            setVisibleLimit(PAGE_SIZE);
+          }}
         />
+      )}
+
+      {/* CAGED Avançado Panel (5 Connected Forms across neck) */}
+      {showCagedPanel && advancedCagedMap.length > 0 && (
+        <div className="bg-white border border-[#D9D9D9] rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-mono-code font-bold uppercase text-[#7B1E2B]">
+                Sistema CAGED Avançado · Mapeamento em 5 Formas Interligadas
+              </span>
+              <h4 className="text-base font-black text-[#25252A]">
+                Ciclo C → A → G → E → D para {activeTheoryContext.symbol}
+              </h4>
+            </div>
+            <span className="text-xs text-[#666672] font-medium">
+              Clique em uma forma para destacar no braço ou aplicar progressão na região
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+            {advancedCagedMap.map((card) => (
+              <div
+                key={`caged-card-${card.form}-${card.position.id}`}
+                className="p-3.5 rounded-2xl bg-[#F8F7F4] border border-[#E5E5EA] flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="px-2 py-0.5 rounded-md bg-[#7B1E2B] text-white text-xs font-black">
+                      Forma {card.form}
+                    </span>
+                    <span className="text-[11px] font-mono-code font-bold text-[#4D4D54]">
+                      {card.fretSpanLabel}
+                    </span>
+                  </div>
+                  <div className="text-xs font-black text-[#25252A]">
+                    {card.position.symbol} · {card.regionLabel}
+                  </div>
+                  <div className="text-[11px] text-[#666672] font-medium">
+                    Tônica na {card.rootStrings.join('ª e ')}ª corda · Liga{' '}
+                    <strong className="text-[#25252A]">{card.prevForm}</strong> ↔{' '}
+                    <strong className="text-[#25252A]">{card.nextForm}</strong>
+                  </div>
+                  <p className="text-[11px] text-[#4D4D54] leading-snug">
+                    {card.connectionExplanation}
+                  </p>
+                  {card.progressionChords.length >= 2 && (
+                    <div className="text-[10px] font-mono-code font-bold text-[#7B1E2B] bg-white px-2 py-1 rounded border border-[#E6C7CC]">
+                      Cadência local: {card.progressionChords.map((p) => p.symbol).join(' → ')}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const freqs = card.position.stringNotes.map((s) => s.frequencyHz);
+                      audioEngine.playChord(freqs, false, 28, 'guitar');
+                    }}
+                    className="px-2 py-1 rounded-lg bg-white border border-[#D9D9D9] text-[11px] font-bold text-[#25252A] hover:border-[#7B1E2B] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Volume2 className="w-3 h-3 text-[#7B1E2B]" />
+                    Ouvir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveNeckPositionId(card.position.id);
+                      if (!showWholeNeck) setShowWholeNeck(true);
+                    }}
+                    className="px-2 py-1 rounded-lg bg-[#25252A] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    No Braço
+                  </button>
+                  {onPracticePosition && (
+                    <button
+                      type="button"
+                      onClick={() => onPracticePosition(card.position)}
+                      className="flex-1 px-2 py-1 rounded-lg bg-[#7B1E2B] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Target className="w-3 h-3" />
+                      Praticar
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Results Grid */}

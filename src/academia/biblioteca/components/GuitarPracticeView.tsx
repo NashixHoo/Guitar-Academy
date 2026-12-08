@@ -1,26 +1,31 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GuitarChordPracticeModeId,
+  GuitarCompetencyId,
   UserProgress,
 } from '../../../types';
 import { GuitarChordPosition, GuitarChordFamilyId } from '../instruments/guitarra/guitarTypes';
 import {
   getPositionsForGuitarChord,
   GUITAR_FAMILY_LIST,
-  GUITAR_TUNINGS,
   TWELVE_GUITAR_ROOTS,
 } from '../instruments/guitarra/guitarLibrary';
 import { resolveGuitarNoteAtFret, GUITAR_CHORD_FORMULAS } from '../instruments/guitarra/guitarChordEngine';
 import {
+  buildAdvancedCagedMap,
   buildSpacedReviewQueue,
   evaluateGuitarChordMastery,
+  evaluateGuitarCompetencies,
   generateChordFormationDrills,
   generateChordTransitionSequences,
+  generateEarProgressionDrills,
+  generateHarmonicSubstitutions,
   generateMemorizationDrills,
   generateNeckMasteryDrills,
   generateRhythmPrograms,
   getDefaultPracticePosition,
   GUITAR_PRACTICE_MODE_META,
+  PRACTICE_CURRICULUM_LEVELS,
 } from '../instruments/guitarra/guitarPracticeEngine';
 import { GuitarChordDiagram, GuitarDiagramLabelMode } from './GuitarChordDiagram';
 import { GuitarWholeNeckView } from './GuitarWholeNeckView';
@@ -31,17 +36,19 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  Compass,
   Ear,
   Eye,
   EyeOff,
+  GraduationCap,
   Guitar,
-  Layers,
   Minus,
   Pause,
   Play,
   Plus,
   RefreshCw,
   RotateCcw,
+  Shuffle,
   Sparkles,
   Volume2,
   XCircle,
@@ -67,6 +74,7 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
   const [activePosition, setActivePosition] = useState<GuitarChordPosition>(
     () => initialPosition || getDefaultPracticePosition('standard')
   );
+  const [activeLevel, setActiveLevel] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [activeMode, setActiveMode] = useState<GuitarChordPracticeModeId>('chord_formation');
   const [labelMode, setLabelMode] = useState<GuitarDiagramLabelMode>('fingers');
   const [showWholeNeck, setShowWholeNeck] = useState(false);
@@ -94,6 +102,11 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
     [progress, activePosition.tuningId]
   );
 
+  const competencySummary = useMemo(
+    () => evaluateGuitarCompetencies(progress),
+    [progress]
+  );
+
   const currentStats = progress.guitarChordPractice?.positions?.[activePosition.id];
   const masteryEval = useMemo(
     () => evaluateGuitarChordMastery(currentStats),
@@ -115,9 +128,18 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
   const [selectedNoteChips, setSelectedNoteChips] = useState<string[]>([]);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
 
-  // --- Mode B: Trocas & CAGED ---
+  // --- Mode B: Trocas & CAGED Avançado ---
   const transitionSequences = useMemo(
     () => generateChordTransitionSequences(activePosition),
+    [activePosition]
+  );
+  const cagedCards = useMemo(
+    () =>
+      buildAdvancedCagedMap(
+        activePosition.root,
+        activePosition.familyId,
+        activePosition.tuningId
+      ),
     [activePosition]
   );
   const [transitionSeqIdx, setTransitionSeqIdx] = useState(0);
@@ -131,14 +153,26 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
   const [neckIdx, setNeckIdx] = useState(0);
   const [selectedRootFrets, setSelectedRootFrets] = useState<number[]>([]);
 
-  // --- Mode D: Memorização & Ouvido ---
+  // --- Mode D: Memorização & Ouvido (Visual, Acordes, Progressões Nível 4) ---
   const memorizationDrills = useMemo(
     () => generateMemorizationDrills(activePosition),
     [activePosition]
   );
+  const earProgressionDrills = useMemo(
+    () => generateEarProgressionDrills(activePosition),
+    [activePosition]
+  );
+  const [memoSubMode, setMemoSubMode] = useState<'chord' | 'progression'>('chord');
   const [memoIdx, setMemoIdx] = useState(0);
+  const [earProgIdx, setEarProgIdx] = useState(0);
+  const [isPlayingEarProg, setIsPlayingEarProg] = useState(false);
+  const earProgTimersRef = useRef<number[]>([]);
 
-  // --- Mode E & Shared Metronome / Rhythm Practice ---
+  // --- Mode E: Prática Rítmica & Substituições Harmônicas (Nível 5) ---
+  const substitutions = useMemo(
+    () => generateHarmonicSubstitutions(activePosition),
+    [activePosition]
+  );
   const rhythmPrograms = useMemo(
     () => generateRhythmPrograms(activePosition),
     [activePosition]
@@ -187,6 +221,7 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
     setNeckIdx(0);
     setSelectedRootFrets([]);
     setMemoIdx(0);
+    setEarProgIdx(0);
     setRhythmProgramIdx(0);
     setCurrentChordBeatIndex(0);
     beatCounterRef.current = 0;
@@ -195,6 +230,7 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
   useEffect(() => {
     return () => {
       audioEngine.stopMetronome();
+      earProgTimersRef.current.forEach((t) => window.clearTimeout(t));
     };
   }, []);
 
@@ -266,7 +302,9 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
     mode: GuitarChordPracticeModeId,
     isCorrect: boolean,
     durationSeconds: number = 20,
-    posOverride?: GuitarChordPosition
+    posOverride?: GuitarChordPosition,
+    competencyOverride?: GuitarCompetencyId,
+    levelOverride?: number
   ) => {
     const target = posOverride || activePosition;
     const updated = storageService.recordGuitarChordPracticeAttempt({
@@ -274,11 +312,53 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
       chordKey: `${target.root}:${target.familyId}`,
       symbol: target.symbol,
       mode,
+      competency: competencyOverride,
+      level: levelOverride || activeLevel,
       isCorrect,
       bpm: isMetronomeRunning ? bpm : undefined,
       durationSeconds,
     });
     onUpdateProgress(updated);
+  };
+
+  const handleSelectCurriculumLevel = (levelNum: 1 | 2 | 3 | 4 | 5) => {
+    const def = PRACTICE_CURRICULUM_LEVELS.find((l) => l.level === levelNum);
+    if (!def) return;
+    if (activeMode === 'rhythm_practice' && def.targetMode !== 'rhythm_practice') {
+      stopMetronomeSafely();
+    }
+    setActiveLevel(levelNum);
+    setActiveMode(def.targetMode);
+    setFeedback(null);
+    setSelectedOptionId(null);
+    if (levelNum === 1) {
+      setMemoSubMode('chord');
+      setMemoIdx(0);
+    } else if (levelNum === 4) {
+      setMemoSubMode('progression');
+      setEarProgIdx(0);
+    }
+  };
+
+  const playProgressionSequence = (positions: GuitarChordPosition[]) => {
+    earProgTimersRef.current.forEach((t) => window.clearTimeout(t));
+    earProgTimersRef.current = [];
+    if (positions.length === 0) return;
+
+    setIsPlayingEarProg(true);
+    positions.forEach((pos, idx) => {
+      const timer = window.setTimeout(() => {
+        const freqs = pos.stringNotes.map((sn) => sn.frequencyHz);
+        if (freqs.length > 0) {
+          audioEngine.playChord(freqs, false, 28, 'guitar');
+        }
+        if (idx === positions.length - 1) {
+          const endTimer = window.setTimeout(() => setIsPlayingEarProg(false), 950);
+          earProgTimersRef.current.push(endTimer);
+        }
+      }, idx * 1050);
+      earProgTimersRef.current.push(timer);
+    });
   };
 
   const handleSwitchChord = (root: string, familyId: GuitarChordFamilyId) => {
@@ -299,6 +379,7 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
   const activeTransitionSeq = transitionSequences[transitionSeqIdx] || transitionSequences[0];
   const activeNeckDrill = neckDrills[neckIdx] || neckDrills[0];
   const activeMemoDrill = memorizationDrills[memoIdx] || memorizationDrills[0];
+  const activeEarProgDrill = earProgressionDrills[earProgIdx] || earProgressionDrills[0];
 
   const handleVerifyFormationDrill = () => {
     if (!activeFormationDrill) return;
@@ -362,13 +443,34 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
     if (!activeMemoDrill) return;
     setSelectedOptionId(optionId);
     const isCorrect = optionId === activeMemoDrill.correctOptionId;
+    const isEar = activeMemoDrill.kind === 'ear_quiz';
     setFeedback({
       isCorrect,
       message: isCorrect
         ? `Excelente reconhecimento! ${activeMemoDrill.explanation}`
         : `Não foi esse acorde. ${activeMemoDrill.explanation}`,
     });
-    recordDrillResult('memorization', isCorrect, 20);
+    recordDrillResult(
+      'memorization',
+      isCorrect,
+      20,
+      undefined,
+      isEar ? 'ear_perception' : 'visual_recognition',
+      isEar ? 4 : 1
+    );
+  };
+
+  const handleVerifyEarProgOption = (optionId: string) => {
+    if (!activeEarProgDrill) return;
+    setSelectedOptionId(optionId);
+    const isCorrect = optionId === activeEarProgDrill.correctOptionId;
+    setFeedback({
+      isCorrect,
+      message: isCorrect
+        ? `Ouvido afinado! ${activeEarProgDrill.explanation}`
+        : `Confira os movimentos harmônicos. ${activeEarProgDrill.explanation}`,
+    });
+    recordDrillResult('memorization', isCorrect, 25, undefined, 'ear_perception', 4);
   };
 
   const handleResetCurrentDrill = () => {
@@ -535,6 +637,81 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
             ))}
           </div>
         )}
+
+        {/* V3.2 — 6 Indicadores Independentes de Domínio */}
+        <div className="pt-3 border-t border-[#EFEFF2] space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <span className="text-[11px] font-mono-code font-bold uppercase text-[#666672] inline-flex items-center gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5 text-[#7B1E2B]" />
+              Indicadores de Domínio Harmônico ({competencySummary.masteredCount}/6 pilares consolidados)
+            </span>
+            <span className="text-[11px] font-mono-code font-bold text-[#25252A]">
+              Precisão Global: {competencySummary.overallAccuracy}%
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {competencySummary.pillars.map((pillar) => (
+              <div
+                key={pillar.competencyId}
+                className={`p-2 rounded-xl border text-left ${
+                  pillar.mastered
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : pillar.attempts > 0
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-[#F8F7F4] border-[#E5E5EA] text-[#4D4D54]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-black truncate">{pillar.shortLabel}</span>
+                  <span className="text-[10px] font-mono-code font-bold">
+                    {pillar.mastered ? 'Dominado' : `${pillar.accuracyPercent}%`}
+                  </span>
+                </div>
+                <div className="text-[10px] opacity-80 mt-0.5">
+                  {pillar.attempts} {pillar.attempts === 1 ? 'validação' : 'validações'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* V3.2 — 5 Níveis Progressivos */}
+      <div className="bg-white border border-[#D9D9D9] rounded-2xl p-3 shadow-xs space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-mono-code font-bold uppercase text-[#666672]">
+            Trilha Progressiva de Domínio (5 Níveis)
+          </span>
+          <span className="text-[11px] font-bold text-[#7B1E2B]">
+            {PRACTICE_CURRICULUM_LEVELS[activeLevel - 1]?.focusSummary}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {PRACTICE_CURRICULUM_LEVELS.map((lvl) => {
+            const isActiveLvl = activeLevel === lvl.level;
+            return (
+              <button
+                key={lvl.level}
+                type="button"
+                onClick={() => handleSelectCurriculumLevel(lvl.level)}
+                className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
+                  isActiveLvl
+                    ? 'bg-[#25252A] text-white border-[#25252A]'
+                    : 'bg-[#F8F7F4] text-[#25252A] border-[#E5E5EA] hover:border-[#7B1E2B]'
+                }`}
+              >
+                <span className="block text-[11px] font-black">{lvl.title}</span>
+                <span
+                  className={`block text-[10px] mt-0.5 ${
+                    isActiveLvl ? 'text-white/80' : 'text-[#666672]'
+                  }`}
+                >
+                  {lvl.subtitle}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 5 Training Modes Switcher */}
@@ -871,7 +1048,7 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
                       isCorrect: true,
                       message: `Ciclo de troca "${activeTransitionSeq.title}" registrado (${bpm} BPM).`,
                     });
-                    recordDrillResult('chord_transitions', true, 30);
+                    recordDrillResult('chord_transitions', true, 30, undefined, 'practical_execution', 3);
                   }}
                   className="px-5 py-2.5 rounded-xl bg-[#7B1E2B] hover:bg-[#641722] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
@@ -891,6 +1068,61 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
                   Próximo Acorde da Sequência
                 </button>
               </div>
+
+              {/* V3.2 — CAGED Avançado Integrado (5 Formas Interligadas) */}
+              {cagedCards.length > 0 && (
+                <div className="pt-4 border-t border-[#EFEFF2] space-y-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-xs font-black text-[#25252A] inline-flex items-center gap-1.5">
+                      <Compass className="w-4 h-4 text-[#7B1E2B]" />
+                      CAGED Avançado — 5 Formas Conectadas para {activePosition.root}
+                    </span>
+                    <span className="text-[11px] text-[#666672]">
+                      Clique para ouvir e carregar a forma no braço
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                    {cagedCards.map((card) => (
+                      <div
+                        key={`prac-caged-${card.form}-${card.position.id}`}
+                        className={`p-2.5 rounded-xl border text-left space-y-1.5 ${
+                          activePosition.id === card.position.id
+                            ? 'bg-[#F5E8EA] border-[#7B1E2B]'
+                            : 'bg-[#F8F7F4] border-[#E5E5EA]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-[#7B1E2B]">
+                            Forma {card.form}
+                          </span>
+                          <span className="text-[10px] font-mono-code font-bold text-[#4D4D54]">
+                            {card.fretSpanLabel}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[#4D4D54] leading-snug">
+                          Tônica na {card.rootStrings.join('ª/')}ª · {card.connectionExplanation}
+                        </p>
+                        <div className="flex gap-1 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => playPositionAudio(card.position, false)}
+                            className="px-2 py-1 rounded bg-white border border-[#D9D9D9] text-[10px] font-bold cursor-pointer"
+                          >
+                            Ouvir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActivePosition(card.position)}
+                            className="flex-1 px-2 py-1 rounded bg-[#25252A] text-white text-[10px] font-bold cursor-pointer"
+                          >
+                            Selecionar
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1019,85 +1251,172 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
             </div>
           )}
 
-          {/* MODE D: MEMORIZAÇÃO & OUVIDO */}
+          {/* MODE D: MEMORIZAÇÃO & OUVIDO (Nível 1 Visual + Nível 4 Percepção Auditiva) */}
           {activeMode === 'memorization' && activeMemoDrill && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEFF2] pb-3">
                 <div>
                   <span className="text-[11px] font-mono-code font-bold uppercase text-[#7B1E2B]">
-                    Memorização Visual & Reconhecimento Auditivo
+                    {memoSubMode === 'progression'
+                      ? 'Nível 4 — Reconhecimento Auditivo de Progressões'
+                      : 'Memorização Visual & Reconhecimento Auditivo'}
                   </span>
                   <h3 className="text-lg font-black text-[#25252A] mt-0.5">
-                    {activeMemoDrill.prompt}
+                    {memoSubMode === 'progression' && activeEarProgDrill
+                      ? activeEarProgDrill.prompt
+                      : activeMemoDrill.prompt}
                   </h3>
-                  <p className="text-xs text-[#666672] mt-0.5">{activeMemoDrill.helperText}</p>
+                  <p className="text-xs text-[#666672] mt-0.5">
+                    {memoSubMode === 'progression' && activeEarProgDrill
+                      ? activeEarProgDrill.helperText
+                      : activeMemoDrill.helperText}
+                  </p>
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {memorizationDrills.map((d, i) => (
                     <button
                       key={`memo-${i}`}
                       type="button"
                       onClick={() => {
+                        setMemoSubMode('chord');
                         setMemoIdx(i);
                         handleResetCurrentDrill();
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                        memoIdx === i
+                        memoSubMode === 'chord' && memoIdx === i
                           ? 'bg-[#25252A] text-white'
                           : 'bg-[#F8F7F4] text-[#4D4D54] border border-[#D9D9D9]'
                       }`}
                     >
-                      {d.kind === 'ear_quiz' ? 'Ouvido' : 'Visual'}
+                      {d.kind === 'ear_quiz' ? 'Ouvido (Acordes)' : 'Visual'}
                     </button>
                   ))}
-                </div>
-              </div>
-
-              {activeMemoDrill.kind === 'ear_quiz' && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => playPositionAudio(activePosition, false)}
-                    className="px-4 py-2.5 rounded-xl bg-[#7B1E2B] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Ear className="w-4 h-4" />
-                    Ouvir Acorde (Batida)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => playPositionAudio(activePosition, true)}
-                    className="px-4 py-2.5 rounded-xl bg-[#F5E8EA] text-[#7B1E2B] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    Ouvir Nota por Nota (Arpejo)
-                  </button>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {activeMemoDrill.options.map((opt) => {
-                  const isPicked = selectedOptionId === opt.id;
-                  return (
+                  {earProgressionDrills.length > 0 && (
                     <button
-                      key={opt.id}
                       type="button"
-                      onClick={() => handleVerifyMemoOption(opt.id)}
-                      className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
-                        isPicked
-                          ? opt.id === activeMemoDrill.correctOptionId
-                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                            : 'bg-rose-50 border-rose-400 text-rose-900'
-                          : 'bg-[#F8F7F4] border-[#D9D9D9] text-[#25252A] hover:border-[#7B1E2B]'
+                      onClick={() => {
+                        setMemoSubMode('progression');
+                        setEarProgIdx(0);
+                        handleResetCurrentDrill();
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                        memoSubMode === 'progression'
+                          ? 'bg-[#7B1E2B] text-white'
+                          : 'bg-[#F8F7F4] text-[#4D4D54] border border-[#D9D9D9]'
                       }`}
                     >
-                      <span className="block text-base font-black">{opt.label}</span>
-                      {opt.sublabel && (
-                        <span className="block text-xs text-[#666672]">{opt.sublabel}</span>
-                      )}
+                      Ouvido (Progressões)
                     </button>
-                  );
-                })}
+                  )}
+                </div>
               </div>
+
+              {memoSubMode === 'chord' ? (
+                <>
+                  {activeMemoDrill.kind === 'ear_quiz' && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => playPositionAudio(activePosition, false)}
+                        className="px-4 py-2.5 rounded-xl bg-[#7B1E2B] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Ear className="w-4 h-4" />
+                        Ouvir Acorde (Batida)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => playPositionAudio(activePosition, true)}
+                        className="px-4 py-2.5 rounded-xl bg-[#F5E8EA] text-[#7B1E2B] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                        Ouvir Nota por Nota (Arpejo)
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {activeMemoDrill.options.map((opt) => {
+                      const isPicked = selectedOptionId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleVerifyMemoOption(opt.id)}
+                          className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                            isPicked
+                              ? opt.id === activeMemoDrill.correctOptionId
+                                ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                                : 'bg-rose-50 border-rose-400 text-rose-900'
+                              : 'bg-[#F8F7F4] border-[#D9D9D9] text-[#25252A] hover:border-[#7B1E2B]'
+                          }`}
+                        >
+                          <span className="block text-base font-black">{opt.label}</span>
+                          {opt.sublabel && (
+                            <span className="block text-xs text-[#666672]">{opt.sublabel}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                activeEarProgDrill && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isPlayingEarProg}
+                        onClick={() =>
+                          playProgressionSequence(activeEarProgDrill.targetPositions)
+                        }
+                        className="px-4 py-2.5 rounded-xl bg-[#7B1E2B] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Ear className="w-4 h-4" />
+                        {isPlayingEarProg
+                          ? 'Executando Progressão...'
+                          : `Ouvir Progressão Real (${activeEarProgDrill.targetPositions.length} acordes)`}
+                      </button>
+                      {earProgressionDrills.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEarProgIdx((prev) => (prev + 1) % earProgressionDrills.length);
+                            handleResetCurrentDrill();
+                          }}
+                          className="px-3.5 py-2.5 rounded-xl bg-[#F8F7F4] border border-[#D9D9D9] text-xs font-bold text-[#25252A] cursor-pointer"
+                        >
+                          Trocar Cadência ({earProgIdx + 1}/{earProgressionDrills.length})
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {activeEarProgDrill.options.map((opt) => {
+                        const isPicked = selectedOptionId === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleVerifyEarProgOption(opt.id)}
+                            className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                              isPicked
+                                ? opt.id === activeEarProgDrill.correctOptionId
+                                  ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                                  : 'bg-rose-50 border-rose-400 text-rose-900'
+                                : 'bg-[#F8F7F4] border-[#D9D9D9] text-[#25252A] hover:border-[#7B1E2B]'
+                            }`}
+                          >
+                            <span className="block text-sm font-black">{opt.label}</span>
+                            <span className="block text-xs font-mono-code text-[#666672] mt-0.5">
+                              {opt.chordsLabel}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )
+              )}
             </div>
           )}
 
@@ -1187,7 +1506,7 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
                       isCorrect: true,
                       message: `Execução rítmica registrada a ${bpm} BPM para ${activePosition.symbol}.`,
                     });
-                    recordDrillResult('rhythm_practice', true, 30);
+                    recordDrillResult('rhythm_practice', true, 30, undefined, 'musical_application', 5);
                   }}
                   className="px-5 py-2.5 rounded-xl bg-[#7B1E2B] hover:bg-[#641722] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
@@ -1195,6 +1514,80 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
                   Concluir Série Rítmica ({bpm} BPM)
                 </button>
               </div>
+
+              {/* V3.2 — Nível 5: Substituições Harmônicas Compatíveis */}
+              {substitutions.length > 0 && (
+                <div className="pt-4 border-t border-[#EFEFF2] space-y-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-xs font-black text-[#25252A] inline-flex items-center gap-1.5">
+                      <Shuffle className="w-4 h-4 text-[#7B1E2B]" />
+                      Substituições Harmônicas Compatíveis para {activePosition.symbol}
+                    </span>
+                    <span className="text-[11px] text-[#666672]">
+                      Compare o timbre original com opções de rearmonização na mesma região
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    {substitutions.map((sub) => (
+                      <div
+                        key={sub.id}
+                        className="p-3 rounded-xl bg-[#F8F7F4] border border-[#E5E5EA] flex flex-col justify-between gap-2"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-mono-code font-bold uppercase text-[#7B1E2B]">
+                              {sub.categoryLabel}
+                            </span>
+                            <span className="text-sm font-black text-[#25252A]">
+                              {sub.targetPosition.symbol}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#4D4D54] mt-1 leading-snug">
+                            {sub.theoryRationale}
+                          </p>
+                          {sub.sharedNotes.length > 0 && (
+                            <p className="text-[10px] font-mono-code font-bold text-[#25252A] mt-1">
+                              Notas em comum: {sub.sharedNotes.join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => playPositionAudio(sub.targetPosition, false)}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-[#D9D9D9] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Volume2 className="w-3 h-3 text-[#7B1E2B]" />
+                            Ouvir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFeedback({
+                                isCorrect: true,
+                                message: `Substituição aplicada: ${activePosition.symbol} → ${sub.targetPosition.symbol}.`,
+                              });
+                              recordDrillResult(
+                                'rhythm_practice',
+                                true,
+                                20,
+                                sub.targetPosition,
+                                'musical_application',
+                                5
+                              );
+                              setActivePosition(sub.targetPosition);
+                            }}
+                            className="flex-1 px-2.5 py-1 rounded-lg bg-[#25252A] text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Aplicar Substituto
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1226,13 +1619,26 @@ export const GuitarPracticeView: React.FC<GuitarPracticeViewProps> = ({
         </div>
       </div>
 
-      {/* Optional Full-Neck View (0..17 frets) inside Practice */}
+      {/* Optional Full-Neck View (0..17 frets + Note Explorer) inside Practice */}
       {showWholeNeck && (
         <GuitarWholeNeckView
           root={activePosition.root}
           formula={GUITAR_CHORD_FORMULAS[activePosition.familyId]}
           tuningId={activePosition.tuningId}
           activePosition={activePosition}
+          onSelectChordTarget={(targetRoot, targetFamily, targetPosId) => {
+            const candidates = getPositionsForGuitarChord(
+              targetRoot,
+              targetFamily,
+              activePosition.tuningId
+            );
+            const matched =
+              (targetPosId ? candidates.find((c) => c.id === targetPosId) : undefined) ||
+              candidates[0];
+            if (matched) {
+              setActivePosition(matched);
+            }
+          }}
         />
       )}
     </div>

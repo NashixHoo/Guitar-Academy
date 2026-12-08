@@ -315,6 +315,24 @@ export type GuitarChordPracticeModeId =
   | 'memorization'
   | 'rhythm_practice';
 
+export type GuitarCompetencyId =
+  | 'visual_recognition'
+  | 'harmonic_construction'
+  | 'neck_location'
+  | 'practical_execution'
+  | 'ear_perception'
+  | 'musical_application';
+
+export interface GuitarCompetencyStats {
+  competencyId: GuitarCompetencyId;
+  attempts: number;
+  correct: number;
+  accuracyPercent: number;
+  mastered: boolean;
+  masteredDate?: string;
+  lastPracticedDate?: string;
+}
+
 export interface GuitarChordPositionStats {
   positionId: string;
   chordKey: string; // ex: `${root}:${familyId}`
@@ -328,6 +346,7 @@ export interface GuitarChordPositionStats {
   modesCompleted: GuitarChordPracticeModeId[];
   mastered: boolean;
   masteredDate?: string;
+  competencies?: Partial<Record<GuitarCompetencyId, GuitarCompetencyStats>>;
 }
 
 export interface GuitarChordPracticeSessionSummary {
@@ -335,6 +354,8 @@ export interface GuitarChordPracticeSessionSummary {
   date: string;
   timestamp: string;
   mode: GuitarChordPracticeModeId;
+  competency?: GuitarCompetencyId;
+  level?: number;
   positionId: string;
   symbol: string;
   attempts: number;
@@ -349,6 +370,8 @@ export interface GuitarChordPracticeProgress {
   recentSessions: GuitarChordPracticeSessionSummary[];
   totalDrillsCompleted: number;
   lastPracticedPositionId?: string;
+  globalCompetencies?: Partial<Record<GuitarCompetencyId, GuitarCompetencyStats>>;
+  completedLevels?: number[];
 }
 
 export interface UserProgress {

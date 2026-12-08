@@ -7,6 +7,8 @@ import {
   GuitarChordPracticeProgress,
   GuitarChordPositionStats,
   GuitarChordPracticeSessionSummary,
+  GuitarCompetencyId,
+  GuitarCompetencyStats,
 } from '../types';
 import {
   createInitialPedagogicalProfile,
@@ -136,6 +138,29 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
           new Set<GuitarChordPracticeModeId>([...(cStats.modesCompleted || []), ...(lStats.modesCompleted || [])])
         );
         const mastered = Boolean(cStats.mastered || lStats.mastered);
+        const mergedCompetencies: Partial<Record<GuitarCompetencyId, GuitarCompetencyStats>> = {
+          ...(cStats.competencies || {}),
+        };
+        for (const [compKey, lComp] of Object.entries(lStats.competencies || {})) {
+          const cid = compKey as GuitarCompetencyId;
+          const cComp = mergedCompetencies[cid];
+          if (!cComp) {
+            mergedCompetencies[cid] = lComp;
+          } else if (lComp) {
+            const compAtt = Math.max(cComp.attempts || 0, lComp.attempts || 0);
+            const compCor = Math.max(cComp.correct || 0, lComp.correct || 0);
+            const compAcc = compAtt > 0 ? Math.round((compCor / compAtt) * 100) : 0;
+            mergedCompetencies[cid] = {
+              competencyId: cid,
+              attempts: compAtt,
+              correct: compCor,
+              accuracyPercent: compAcc,
+              mastered: Boolean(cComp.mastered || lComp.mastered || (compAtt >= 3 && compAcc >= 80)),
+              masteredDate: lComp.masteredDate || cComp.masteredDate,
+              lastPracticedDate: lComp.lastPracticedDate || cComp.lastPracticedDate,
+            };
+          }
+        }
         mergedPositions[posId] = {
           ...cStats,
           ...lStats,
@@ -146,6 +171,30 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
           modesCompleted,
           mastered,
           masteredDate: lStats.masteredDate || cStats.masteredDate,
+          competencies: mergedCompetencies,
+        };
+      }
+    }
+    const mergedGlobalCompetencies: Partial<Record<GuitarCompetencyId, GuitarCompetencyStats>> = {
+      ...(cloudGp?.globalCompetencies || {}),
+    };
+    for (const [compKey, lComp] of Object.entries(localGp?.globalCompetencies || {})) {
+      const cid = compKey as GuitarCompetencyId;
+      const cComp = mergedGlobalCompetencies[cid];
+      if (!cComp) {
+        mergedGlobalCompetencies[cid] = lComp;
+      } else if (lComp) {
+        const compAtt = Math.max(cComp.attempts || 0, lComp.attempts || 0);
+        const compCor = Math.max(cComp.correct || 0, lComp.correct || 0);
+        const compAcc = compAtt > 0 ? Math.round((compCor / compAtt) * 100) : 0;
+        mergedGlobalCompetencies[cid] = {
+          competencyId: cid,
+          attempts: compAtt,
+          correct: compCor,
+          accuracyPercent: compAcc,
+          mastered: Boolean(cComp.mastered || lComp.mastered || (compAtt >= 3 && compAcc >= 80)),
+          masteredDate: lComp.masteredDate || cComp.masteredDate,
+          lastPracticedDate: lComp.lastPracticedDate || cComp.lastPracticedDate,
         };
       }
     }
@@ -157,6 +206,10 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
       recentSessions: Array.from(gpSessionMap.values()).slice(0, 60),
       totalDrillsCompleted: Math.max(localGp?.totalDrillsCompleted || 0, cloudGp?.totalDrillsCompleted || 0),
       lastPracticedPositionId: localGp?.lastPracticedPositionId || cloudGp?.lastPracticedPositionId,
+      globalCompetencies: mergedGlobalCompetencies,
+      completedLevels: Array.from(
+        new Set([...(cloudGp?.completedLevels || []), ...(localGp?.completedLevels || [])])
+      ).sort((a, b) => a - b),
     };
   }
 
@@ -274,6 +327,8 @@ export const INITIAL_PROGRESS: UserProgress = {
     positions: {},
     recentSessions: [],
     totalDrillsCompleted: 0,
+    globalCompetencies: {},
+    completedLevels: [],
   },
   primaryCourseId: 'violao',
   unlockedElectives: false,
@@ -471,6 +526,16 @@ export function validateBackupData(data: unknown): BackupValidationResult {
               typeof progressCandidate.guitarChordPractice.lastPracticedPositionId === 'string'
                 ? progressCandidate.guitarChordPractice.lastPracticedPositionId
                 : undefined,
+            globalCompetencies:
+              typeof progressCandidate.guitarChordPractice.globalCompetencies === 'object' &&
+              progressCandidate.guitarChordPractice.globalCompetencies !== null
+                ? progressCandidate.guitarChordPractice.globalCompetencies
+                : {},
+            completedLevels: Array.isArray(progressCandidate.guitarChordPractice.completedLevels)
+              ? progressCandidate.guitarChordPractice.completedLevels.filter(
+                  (lvl: any): lvl is number => typeof lvl === 'number'
+                )
+              : [],
           }
         : INITIAL_PROGRESS.guitarChordPractice,
     lastAccessedCourseId: progressCandidate.lastAccessedCourseId || 'guitarra',
@@ -644,10 +709,13 @@ export const storageService = {
         practiceLogs: parsed.practiceLogs || {},
         exerciseRepetitions: parsed.exerciseRepetitions || {},
         manualPracticeLogs: parsed.manualPracticeLogs || [],
-        guitarChordPractice: parsed.guitarChordPractice || {
+        guitarChordPractice: {
           positions: {},
           recentSessions: [],
           totalDrillsCompleted: 0,
+          globalCompetencies: {},
+          completedLevels: [],
+          ...(parsed.guitarChordPractice || {}),
         },
         lastAccessedCourseId: parsed.lastAccessedCourseId || resolvedPrimary,
         courseLastLesson: {
@@ -971,6 +1039,8 @@ export const storageService = {
     chordKey: string;
     symbol: string;
     mode: GuitarChordPracticeModeId;
+    competency?: GuitarCompetencyId;
+    level?: number;
     isCorrect: boolean;
     bpm?: number;
     durationSeconds?: number;
@@ -983,6 +1053,37 @@ export const storageService = {
       positions: {},
       recentSessions: [],
       totalDrillsCompleted: 0,
+      globalCompetencies: {},
+      completedLevels: [],
+    };
+
+    const modeDefaultCompetency: Record<GuitarChordPracticeModeId, GuitarCompetencyId> = {
+      chord_formation: 'harmonic_construction',
+      chord_transitions: 'practical_execution',
+      neck_mastery: 'neck_location',
+      memorization: 'visual_recognition',
+      rhythm_practice: 'musical_application',
+    };
+    const activeCompetency: GuitarCompetencyId =
+      params.competency || modeDefaultCompetency[params.mode] || 'harmonic_construction';
+
+    const updateCompBucket = (
+      prev?: GuitarCompetencyStats
+    ): GuitarCompetencyStats => {
+      const att = (prev?.attempts || 0) + 1;
+      const cor = (prev?.correct || 0) + (params.isCorrect ? 1 : 0);
+      const acc = Math.round((cor / att) * 100);
+      const isCompMastered =
+        Boolean(prev?.mastered) || (params.isCorrect && att >= 3 && acc >= 80);
+      return {
+        competencyId: activeCompetency,
+        attempts: att,
+        correct: cor,
+        accuracyPercent: acc,
+        mastered: isCompMastered,
+        masteredDate: isCompMastered ? (prev?.masteredDate || todayLocal) : undefined,
+        lastPracticedDate: todayLocal,
+      };
     };
 
     const prevStats: GuitarChordPositionStats = existingGp.positions[params.positionId] || {
@@ -997,6 +1098,7 @@ export const storageService = {
       nextReviewDate: todayLocal,
       modesCompleted: [],
       mastered: false,
+      competencies: {},
     };
 
     const nextAttempts = prevStats.attempts + 1;
@@ -1030,13 +1132,29 @@ export const storageService = {
       modesCompleted: nextModes,
       mastered: isNowMastered,
       masteredDate: isNowMastered ? (prevStats.masteredDate || todayLocal) : undefined,
+      competencies: {
+        ...(prevStats.competencies || {}),
+        [activeCompetency]: updateCompBucket(prevStats.competencies?.[activeCompetency]),
+      },
     };
+
+    const updatedGlobalCompetencies: Partial<Record<GuitarCompetencyId, GuitarCompetencyStats>> = {
+      ...(existingGp.globalCompetencies || {}),
+      [activeCompetency]: updateCompBucket(existingGp.globalCompetencies?.[activeCompetency]),
+    };
+
+    const updatedLevels =
+      params.isCorrect && params.level && !(existingGp.completedLevels || []).includes(params.level)
+        ? [...(existingGp.completedLevels || []), params.level].sort((a, b) => a - b)
+        : (existingGp.completedLevels || []);
 
     const summaryEntry: GuitarChordPracticeSessionSummary = {
       id: `gp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       date: todayLocal,
       timestamp: new Date().toISOString(),
       mode: params.mode,
+      competency: activeCompetency,
+      level: params.level,
       positionId: params.positionId,
       symbol: params.symbol,
       attempts: 1,
@@ -1062,7 +1180,7 @@ export const storageService = {
         source: 'practice_session',
         score: params.isCorrect ? 92 : 45,
         accuracyPercent: nextAccuracy,
-        details: `Prática de Guitarra (${params.mode}) em ${params.symbol} (${params.positionId}) — acerto ${nextAccuracy}%${bpmValue ? ` a ${bpmValue} BPM` : ''}.`,
+        details: `Prática de Guitarra (${params.mode}/${activeCompetency}) em ${params.symbol} (${params.positionId}) — acerto ${nextAccuracy}%${bpmValue ? ` a ${bpmValue} BPM` : ''}.`,
         errorTag: !params.isCorrect ? (params.errorTag || `guitar-${params.mode}-${params.symbol}`) : undefined,
       }
     );
@@ -1083,6 +1201,8 @@ export const storageService = {
         recentSessions: [summaryEntry, ...(existingGp.recentSessions || [])].slice(0, 60),
         totalDrillsCompleted: (existingGp.totalDrillsCompleted || 0) + (params.isCorrect ? 1 : 0),
         lastPracticedPositionId: params.positionId,
+        globalCompetencies: updatedGlobalCompetencies,
+        completedLevels: updatedLevels,
       },
     };
 

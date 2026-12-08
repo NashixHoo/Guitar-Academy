@@ -198,6 +198,17 @@ export const GUITAR_CHORD_FORMULAS: Record<GuitarChordFamilyId, GuitarChordFormu
     diatonicSteps: [0, 3, 4],
     explanation: 'Substitui a terça pela quarta justa (4), gerando tensão que naturalmente pede resolução na terça maior ou menor.',
   },
+  '7sus4': {
+    id: '7sus4',
+    symbolSuffix: '7sus4',
+    namePt: 'Sétima Suspenso com 4ª',
+    categoryGroup: 'setimas',
+    intervals: [0, 5, 7, 10],
+    intervalLabels: ['R', '4', '5', 'b7'],
+    requiredSemitones: [0, 5, 10],
+    diatonicSteps: [0, 3, 4, 6],
+    explanation: 'Acorde dominante suspenso (R, 4, 5, b7). Combina a tensão aberta da quarta justa com a sétima menor, típico de Soul, Gospel e Pop.',
+  },
   '6': {
     id: '6',
     symbolSuffix: '6',
@@ -219,6 +230,17 @@ export const GUITAR_CHORD_FORMULAS: Record<GuitarChordFamilyId, GuitarChordFormu
     requiredSemitones: [0, 3, 9],
     diatonicSteps: [0, 2, 4, 5],
     explanation: 'Acorde menor com sexta maior (6), característica do modo Dórico e da Bossa Nova / Jazz menor.',
+  },
+  '6/9': {
+    id: '6/9',
+    symbolSuffix: '6/9',
+    namePt: 'Maior com 6ª e 9ª',
+    categoryGroup: 'extensoes',
+    intervals: [0, 4, 7, 9, 2],
+    intervalLabels: ['R', '3', '5', '6', '9'],
+    requiredSemitones: [0, 4, 9, 2],
+    diatonicSteps: [0, 2, 4, 5, 1],
+    explanation: 'Acorde tônico sofisticado sem sétima (R, 3, 5, 6, 9). Sonoridade cristalina e aberta muito usada em Bossa Nova, Jazz e Neo-Soul.',
   },
   '7': {
     id: '7',
@@ -849,11 +871,12 @@ const MOVABLE_TEMPLATES: MovableTemplate[] = [
   { familyId: 'major', rootStringIdx: 2, baseOffsets: [-1, -1, 0, 2, 3, 2], fingers: [0, 0, 1, 2, 4, 3], cagedForm: 'D', voicingType: 'caged', difficulty: 'intermediario', allowOpenAtZero: true, tips: 'Forma D móvel (tônica na 4ª corda).' },
   { familyId: 'major', rootStringIdx: 0, baseOffsets: [3, 2, 0, 0, 0, 3], fingers: [3, 2, 1, 1, 1, 4], cagedForm: 'G', voicingType: 'caged', difficulty: 'avancado', allowOpenAtZero: true, tips: 'Forma G móvel com pestana parcial nas cordas centrais.' },
 
-  // ---- MENOR (CAGED) ----
+  // ---- MENOR (CAGED completo) ----
   { familyId: 'minor', rootStringIdx: 0, baseOffsets: [0, 2, 2, 0, 0, 0], fingers: [1, 3, 4, 1, 1, 1], cagedForm: 'E', voicingType: 'barre', difficulty: 'intermediario', allowOpenAtZero: true, tips: 'Forma Em móvel com tônica na 6ª corda.' },
   { familyId: 'minor', rootStringIdx: 1, baseOffsets: [-1, 0, 2, 2, 1, 0], fingers: [0, 1, 3, 4, 2, 1], cagedForm: 'A', voicingType: 'barre', difficulty: 'intermediario', allowOpenAtZero: true, tips: 'Forma Am móvel com tônica na 5ª corda.' },
   { familyId: 'minor', rootStringIdx: 2, baseOffsets: [-1, -1, 0, 2, 3, 1], fingers: [0, 0, 1, 2, 4, 1], cagedForm: 'D', voicingType: 'caged', difficulty: 'intermediario', allowOpenAtZero: true, tips: 'Forma Dm móvel nas 4 cordas agudas.' },
-  { familyId: 'minor', rootStringIdx: 1, baseOffsets: [-1, 3, 1, 0, 1, -1], fingers: [0, 4, 2, 1, 1, 0], cagedForm: 'C', voicingType: 'caged', difficulty: 'avancado', allowOpenAtZero: true },
+  { familyId: 'minor', rootStringIdx: 1, baseOffsets: [-1, 3, 1, 0, 1, -1], fingers: [0, 4, 2, 1, 1, 0], cagedForm: 'C', voicingType: 'caged', difficulty: 'avancado', allowOpenAtZero: true, tips: 'Forma Cm móvel com fundamental na 5ª corda (dedo 4).' },
+  { familyId: 'minor', rootStringIdx: 0, baseOffsets: [3, 1, 0, 0, -1, 3], fingers: [3, 2, 1, 1, 0, 4], cagedForm: 'G', voicingType: 'caged', difficulty: 'avancado', allowOpenAtZero: true, tips: 'Forma Gm móvel com tônica na 6ª e 1ª cordas.' },
 
   // ---- DIMINUTO & AUMENTADO ----
   { familyId: 'dim', rootStringIdx: 1, baseOffsets: [-1, 0, 1, 2, 1, -1], fingers: [0, 1, 2, 4, 3, 0], cagedForm: 'A', voicingType: 'movable', difficulty: 'intermediario' },
@@ -966,6 +989,14 @@ const MOVABLE_TEMPLATES: MovableTemplate[] = [
 
   { familyId: 'maj7#5', rootStringIdx: 0, baseOffsets: [1, -1, 2, 2, 2, -1], fingers: [1, 0, 2, 3, 4, 0], cagedForm: 'E', voicingType: 'drop3', difficulty: 'avancado' },
   { familyId: 'maj7#5', rootStringIdx: 1, baseOffsets: [-1, 0, 3, 1, 2, -1], fingers: [0, 1, 4, 2, 3, 0], cagedForm: 'A', voicingType: 'movable', difficulty: 'avancado' },
+
+  // ---- 7sus4 & 6/9 ----
+  { familyId: '7sus4', rootStringIdx: 0, baseOffsets: [0, 2, 0, 2, 0, 0], fingers: [1, 3, 1, 4, 1, 1], cagedForm: 'E', voicingType: 'barre', difficulty: 'intermediario', allowOpenAtZero: true, tips: '7sus4 forma E com tônica na 6ª corda.' },
+  { familyId: '7sus4', rootStringIdx: 1, baseOffsets: [-1, 0, 2, 0, 3, 0], fingers: [0, 1, 3, 1, 4, 1], cagedForm: 'A', voicingType: 'barre', difficulty: 'intermediario', allowOpenAtZero: true, tips: '7sus4 forma A com tônica na 5ª corda.' },
+  { familyId: '7sus4', rootStringIdx: 2, baseOffsets: [-1, -1, 0, 2, 1, 3], fingers: [0, 0, 1, 3, 2, 4], cagedForm: 'D', voicingType: 'drop2', difficulty: 'intermediario', allowOpenAtZero: true },
+
+  { familyId: '6/9', rootStringIdx: 1, baseOffsets: [-1, 2, 1, 1, 2, 2], fingers: [0, 2, 1, 1, 3, 4], cagedForm: 'C', voicingType: 'movable', difficulty: 'intermediario', tips: 'Voicing clássico de 6/9 (Bossa Nova / Jazz) com fundamental na 5ª corda.' },
+  { familyId: '6/9', rootStringIdx: 0, baseOffsets: [1, 0, 0, 0, 1, 1], fingers: [2, 1, 1, 1, 3, 4], cagedForm: 'E', voicingType: 'movable', difficulty: 'avancado', allowOpenAtZero: true, tips: '6/9 compacto com tônica na 6ª corda.' },
 ];
 
 // =========================================================================
@@ -989,6 +1020,7 @@ const OPEN_SHAPES: OpenShapeTemplate[] = [
   { rootCipher: 'C', familyId: 'sus2', frets: [-1, 3, 0, 0, 1, 3], fingers: [0, 2, 0, 0, 1, 4], cagedForm: 'C' },
   { rootCipher: 'C', familyId: '6', frets: [-1, 3, 2, 2, 1, 0], fingers: [0, 4, 2, 3, 1, 0], cagedForm: 'C' },
   { rootCipher: 'C', familyId: '9', frets: [-1, 3, 2, 3, 3, -1], fingers: [0, 2, 1, 3, 4, 0], cagedForm: 'C' },
+  { rootCipher: 'C', familyId: '6/9', frets: [-1, 3, 2, 2, 3, 0], fingers: [0, 2, 1, 1, 3, 0], cagedForm: 'C' },
 
   // D
   { rootCipher: 'D', familyId: 'major', frets: [-1, -1, 0, 2, 3, 2], fingers: [0, 0, 0, 1, 3, 2], cagedForm: 'D' },
@@ -998,7 +1030,7 @@ const OPEN_SHAPES: OpenShapeTemplate[] = [
   { rootCipher: 'D', familyId: 'm7', frets: [-1, -1, 0, 2, 1, 1], fingers: [0, 0, 0, 2, 1, 1], cagedForm: 'D' },
   { rootCipher: 'D', familyId: 'sus2', frets: [-1, -1, 0, 2, 3, 0], fingers: [0, 0, 0, 1, 3, 0], cagedForm: 'D' },
   { rootCipher: 'D', familyId: 'sus4', frets: [-1, -1, 0, 2, 3, 3], fingers: [0, 0, 0, 1, 2, 3], cagedForm: 'D' },
-  { rootCipher: 'D', familyId: 'add9', frets: [-1, -1, 0, 2, 3, 0], fingers: [0, 0, 0, 1, 3, 0], cagedForm: 'D' }, // note: has no 3rd, validator filters accurately
+  { rootCipher: 'D', familyId: 'add9', frets: [-1, 0, 4, 2, 3, 0], fingers: [0, 0, 3, 1, 2, 0], cagedForm: 'D' },
   { rootCipher: 'D', familyId: '6', frets: [-1, -1, 0, 2, 0, 2], fingers: [0, 0, 0, 1, 0, 2], cagedForm: 'D' },
   { rootCipher: 'D', familyId: 'm6', frets: [-1, -1, 0, 2, 0, 1], fingers: [0, 0, 0, 2, 0, 1], cagedForm: 'D' },
 
@@ -1011,6 +1043,7 @@ const OPEN_SHAPES: OpenShapeTemplate[] = [
   { rootCipher: 'E', familyId: 'sus4', frets: [0, 2, 2, 2, 0, 0], fingers: [0, 1, 2, 3, 0, 0], cagedForm: 'E' },
   { rootCipher: 'E', familyId: '6', frets: [0, 2, 2, 1, 2, 0], fingers: [0, 2, 3, 1, 4, 0], cagedForm: 'E' },
   { rootCipher: 'E', familyId: 'm6', frets: [0, 2, 2, 0, 2, 0], fingers: [0, 1, 2, 0, 3, 0], cagedForm: 'E' },
+  { rootCipher: 'E', familyId: '6/9', frets: [0, 2, 2, 1, 2, 2], fingers: [0, 2, 2, 1, 3, 4], cagedForm: 'E' },
   { rootCipher: 'E', familyId: '9', frets: [0, 2, 0, 1, 0, 2], fingers: [0, 2, 0, 1, 0, 3], cagedForm: 'E' },
   { rootCipher: 'E', familyId: 'm9', frets: [0, 2, 0, 0, 0, 2], fingers: [0, 1, 0, 0, 0, 2], cagedForm: 'E' },
   { rootCipher: 'E', familyId: '7#9', frets: [0, 2, 0, 1, 0, 3], fingers: [0, 2, 0, 1, 0, 4], cagedForm: 'E' },
@@ -1024,8 +1057,10 @@ const OPEN_SHAPES: OpenShapeTemplate[] = [
   { rootCipher: 'G', familyId: '7', frets: [3, 2, 0, 0, 0, 1], fingers: [3, 2, 0, 0, 0, 1], cagedForm: 'G' },
   { rootCipher: 'G', familyId: 'maj7', frets: [3, 2, 0, 0, 0, 2], fingers: [3, 1, 0, 0, 0, 2], cagedForm: 'G' },
   { rootCipher: 'G', familyId: '6', frets: [3, 2, 0, 0, 0, 0], fingers: [2, 1, 0, 0, 0, 0], cagedForm: 'G' },
+  { rootCipher: 'G', familyId: '6/9', frets: [3, 2, 0, 2, 0, 0], fingers: [3, 1, 0, 2, 0, 0], cagedForm: 'G' },
   { rootCipher: 'G', familyId: 'add9', frets: [3, 0, 0, 0, 0, 3], fingers: [2, 0, 0, 0, 0, 3], cagedForm: 'G' },
   { rootCipher: 'G', familyId: 'sus4', frets: [3, 3, 0, 0, 1, 3], fingers: [2, 3, 0, 0, 1, 4], cagedForm: 'G' },
+  { rootCipher: 'G', familyId: '7sus4', frets: [3, 3, 0, 0, 1, 1], fingers: [2, 3, 0, 0, 1, 1], cagedForm: 'G' },
 
   // A
   { rootCipher: 'A', familyId: 'major', frets: [-1, 0, 2, 2, 2, 0], fingers: [0, 0, 1, 2, 3, 0], cagedForm: 'A' },
@@ -1037,6 +1072,7 @@ const OPEN_SHAPES: OpenShapeTemplate[] = [
   { rootCipher: 'A', familyId: 'sus4', frets: [-1, 0, 2, 2, 3, 0], fingers: [0, 0, 1, 2, 3, 0], cagedForm: 'A' },
   { rootCipher: 'A', familyId: '6', frets: [-1, 0, 2, 2, 2, 2], fingers: [0, 0, 1, 1, 1, 1], cagedForm: 'A' },
   { rootCipher: 'A', familyId: 'm6', frets: [-1, 0, 2, 2, 1, 2], fingers: [0, 0, 2, 3, 1, 4], cagedForm: 'A' },
+  { rootCipher: 'A', familyId: '6/9', frets: [-1, 0, 2, 4, 2, 2], fingers: [0, 0, 1, 4, 2, 3], cagedForm: 'A' },
   { rootCipher: 'A', familyId: 'm11', frets: [-1, 0, 0, 0, 1, 0], fingers: [0, 0, 0, 0, 1, 0], cagedForm: 'A' },
 
   // B

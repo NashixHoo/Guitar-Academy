@@ -1,6 +1,8 @@
 import {
   GuitarChordPositionStats,
   GuitarChordPracticeModeId,
+  GuitarCompetencyId,
+  GuitarCompetencyStats,
   UserProgress,
 } from '../../../../types';
 import {
@@ -14,6 +16,7 @@ import {
   GUITAR_CHORD_FORMULAS,
   GUITAR_TUNINGS,
   TWELVE_GUITAR_ROOTS,
+  noteNameToSemitone,
   resolveGuitarNoteAtFret,
   spellChordNotes,
 } from './guitarChordEngine';
@@ -745,3 +748,670 @@ export const GUITAR_PRACTICE_MODE_META: Array<{
     description: 'Toque no pulso do metrônomo com troca sincronizada e avanço gradual de BPM.',
   },
 ];
+
+// =====================================================================
+// V3.2 — 6 INDICADORES DE DOMÍNIO + 5 NÍVEIS PROGRESSIVOS
+// =====================================================================
+export const GUITAR_COMPETENCY_META: Array<{
+  id: GuitarCompetencyId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: 'visual_recognition',
+    label: 'Reconhecimento Visual',
+    shortLabel: 'Visual',
+    description: 'Identificar cifra, desenho e estrutura no diagrama sem apoio do nome.',
+  },
+  {
+    id: 'harmonic_construction',
+    label: 'Construção Harmônica',
+    shortLabel: 'Construção',
+    description: 'Montar notas reais, graus R/3/5/7/9 e inversões conscientes.',
+  },
+  {
+    id: 'neck_location',
+    label: 'Localização no Braço',
+    shortLabel: 'Braço 0–17',
+    description: 'Encontrar tônicas, notas-alvo e tríades nas casas 0–17.',
+  },
+  {
+    id: 'practical_execution',
+    label: 'Execução Prática & CAGED',
+    shortLabel: 'Execução',
+    description: 'Trocar shapes, conectar regiões do sistema CAGED e conduzir vozes.',
+  },
+  {
+    id: 'ear_perception',
+    label: 'Percepção Auditiva',
+    shortLabel: 'Ouvido',
+    description: 'Distinguir qualidades harmônicas e progressões reais pelo timbre da guitarra.',
+  },
+  {
+    id: 'musical_application',
+    label: 'Aplicação Musical',
+    shortLabel: 'Aplicação',
+    description: 'Tocar cadências no pulso do metrônomo e aplicar substituições harmônicas.',
+  },
+];
+
+export interface GuitarCompetencyEvaluation extends GuitarCompetencyStats {
+  label: string;
+  shortLabel: string;
+}
+
+export function evaluateGuitarCompetencies(progress: UserProgress): {
+  pillars: GuitarCompetencyEvaluation[];
+  masteredCount: number;
+  overallAccuracy: number;
+} {
+  const globalComps = progress.guitarChordPractice?.globalCompetencies || {};
+  const pillars: GuitarCompetencyEvaluation[] = GUITAR_COMPETENCY_META.map((meta) => {
+    const raw = globalComps[meta.id];
+    const attempts = raw?.attempts || 0;
+    const correct = raw?.correct || 0;
+    const accuracyPercent = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+    const mastered = Boolean(raw?.mastered || (attempts >= 3 && accuracyPercent >= 80));
+    return {
+      competencyId: meta.id,
+      label: meta.label,
+      shortLabel: meta.shortLabel,
+      attempts,
+      correct,
+      accuracyPercent,
+      mastered,
+      masteredDate: raw?.masteredDate,
+      lastPracticedDate: raw?.lastPracticedDate,
+    };
+  });
+
+  const totalAtt = pillars.reduce((sum, p) => sum + p.attempts, 0);
+  const totalCor = pillars.reduce((sum, p) => sum + p.correct, 0);
+  return {
+    pillars,
+    masteredCount: pillars.filter((p) => p.mastered).length,
+    overallAccuracy: totalAtt > 0 ? Math.round((totalCor / totalAtt) * 100) : 0,
+  };
+}
+
+export interface GuitarCurriculumLevelDef {
+  level: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  subtitle: string;
+  targetMode: GuitarChordPracticeModeId;
+  primaryCompetencies: GuitarCompetencyId[];
+  focusSummary: string;
+}
+
+export const PRACTICE_CURRICULUM_LEVELS: GuitarCurriculumLevelDef[] = [
+  {
+    level: 1,
+    title: 'Nível 1 — Reconhecimento',
+    subtitle: 'Visual, Intervalos & Tônica no Braço',
+    targetMode: 'memorization',
+    primaryCompetencies: ['visual_recognition', 'neck_location'],
+    focusSummary: 'Reconhecer cifras no diagrama, ler graus intervalares e localizar notas 0–17.',
+  },
+  {
+    level: 2,
+    title: 'Nível 2 — Construção',
+    subtitle: 'Montagem, Inversões & Tríades',
+    targetMode: 'chord_formation',
+    primaryCompetencies: ['harmonic_construction'],
+    focusSummary: 'Selecionar notas reais do acorde, identificar inversões e grupos de cordas.',
+  },
+  {
+    level: 3,
+    title: 'Nível 3 — Mobilidade',
+    subtitle: 'Regiões & CAGED Avançado (5 Formas)',
+    targetMode: 'chord_transitions',
+    primaryCompetencies: ['practical_execution', 'neck_location'],
+    focusSummary: 'Conectar as 5 formas CAGED (C-A-G-E-D) e alternar regiões sem perder a condução.',
+  },
+  {
+    level: 4,
+    title: 'Nível 4 — Percepção',
+    subtitle: 'Ouvido: Acordes & Progressões Reais',
+    targetMode: 'memorization',
+    primaryCompetencies: ['ear_perception'],
+    focusSummary: 'Diferenciar qualidades harmônicas e reconhecer progressões reais executadas no áudio.',
+  },
+  {
+    level: 5,
+    title: 'Nível 5 — Aplicação',
+    subtitle: 'Ritmo, BPM Progressivo & Substituições',
+    targetMode: 'rhythm_practice',
+    primaryCompetencies: ['musical_application'],
+    focusSummary: 'Aplicar cadências no metrônomo com avanço de BPM e substituições harmônicas.',
+  },
+];
+
+// =====================================================================
+// V3.2 — EXPLORADOR HARMÔNICO DE NOTA NO BRAÇO (CASAS 0–17)
+// =====================================================================
+export interface FretboardNoteOccurrence {
+  stringIndex: number; // 0 (6ª) .. 5 (1ª)
+  stringNumber: number; // 6 .. 1
+  stringLabel: string;
+  fret: number; // 0..17
+  note: string;
+  notePt: string;
+  octave: number;
+  midi: number;
+  frequencyHz: number;
+}
+
+export interface NoteHarmonicApplication {
+  roleLabel: string;
+  roleCategory: 'Fundamental' | 'Terça' | 'Quinta' | 'Sétima' | 'Extensão';
+  chordSymbol: string;
+  chordRoot: string;
+  familyId: GuitarChordFamilyId;
+  explanation: string;
+  samplePosition?: GuitarChordPosition;
+}
+
+export interface NoteFretboardAnalysis {
+  note: string;
+  notePt: string;
+  semitone: number;
+  occurrences: FretboardNoteOccurrence[];
+  applications: NoteHarmonicApplication[];
+}
+
+export function analyzeNoteHarmonicApplications(
+  noteInput: string,
+  tuningId: GuitarTuningId = 'standard'
+): NoteFretboardAnalysis {
+  const semitone = noteNameToSemitone(noteInput);
+  const rootMatch =
+    TWELVE_GUITAR_ROOTS.find((r) => r.semitone === semitone) || TWELVE_GUITAR_ROOTS[0];
+  const displayNote =
+    rootMatch.preferFlat && rootMatch.enharmonic ? rootMatch.enharmonic : rootMatch.cipher;
+  const tuning = GUITAR_TUNINGS[tuningId];
+  const catalog = getGuitarCatalog(tuningId);
+
+  const occurrences: FretboardNoteOccurrence[] = [];
+  for (let s = 0; s < 6; s++) {
+    for (let f = 0; f <= 17; f++) {
+      const resolved = resolveGuitarNoteAtFret(s, f, tuningId, rootMatch.preferFlat);
+      if (resolved.semitone === semitone) {
+        occurrences.push({
+          stringIndex: s,
+          stringNumber: 6 - s,
+          stringLabel: tuning.labels[s],
+          fret: f,
+          note: resolved.note,
+          notePt: resolved.notePt,
+          octave: resolved.octave,
+          midi: resolved.midi,
+          frequencyHz: resolved.frequencyHz,
+        });
+      }
+    }
+  }
+
+  // Descobre papéis harmônicos reais que essa nota assume em acordes diferentes
+  const roleTemplates: Array<{
+    offsetFromChordRoot: number;
+    familyId: GuitarChordFamilyId;
+    roleLabel: string;
+    roleCategory: NoteHarmonicApplication['roleCategory'];
+    explainFn: (note: string, chordSym: string) => string;
+  }> = [
+    {
+      offsetFromChordRoot: 0,
+      familyId: 'major',
+      roleLabel: 'Fundamental (R)',
+      roleCategory: 'Fundamental',
+      explainFn: (n, c) => `${n} dá o nome e o centro gravitacional do acorde ${c}.`,
+    },
+    {
+      offsetFromChordRoot: 4,
+      familyId: 'maj7',
+      roleLabel: 'Terça Maior (3)',
+      roleCategory: 'Terça',
+      explainFn: (n, c) => `${n} define o caráter maior luminoso dentro de ${c}.`,
+    },
+    {
+      offsetFromChordRoot: 3,
+      familyId: 'm7',
+      roleLabel: 'Terça Menor (b3)',
+      roleCategory: 'Terça',
+      explainFn: (n, c) => `${n} confere a sonoridade menor característica de ${c}.`,
+    },
+    {
+      offsetFromChordRoot: 7,
+      familyId: 'major',
+      roleLabel: 'Quinta Justa (5)',
+      roleCategory: 'Quinta',
+      explainFn: (n, c) => `${n} reforça a estabilidade harmônica como 5ª justa de ${c}.`,
+    },
+    {
+      offsetFromChordRoot: 10,
+      familyId: '7',
+      roleLabel: 'Sétima Menor (b7)',
+      roleCategory: 'Sétima',
+      explainFn: (n, c) => `${n} cria o trítono dominante junto à terça de ${c}.`,
+    },
+    {
+      offsetFromChordRoot: 11,
+      familyId: 'maj7',
+      roleLabel: 'Sétima Maior (7M)',
+      roleCategory: 'Sétima',
+      explainFn: (n, c) => `${n} adiciona sofisticação e suavidade em ${c}.`,
+    },
+    {
+      offsetFromChordRoot: 2,
+      familyId: 'add9',
+      roleLabel: 'Nona Maior (9)',
+      roleCategory: 'Extensão',
+      explainFn: (n, c) => `${n} atua como cor/extensão melódica de 9ª em ${c}.`,
+    },
+    {
+      offsetFromChordRoot: 9,
+      familyId: '6/9',
+      roleLabel: 'Sexta / 13ª (6)',
+      roleCategory: 'Extensão',
+      explainFn: (n, c) => `${n} entrega brilho típico de Jazz e Bossa Nova como 6ª de ${c}.`,
+    },
+  ];
+
+  const applications: NoteHarmonicApplication[] = roleTemplates.map((rt) => {
+    const chordRootSemi = (semitone - rt.offsetFromChordRoot + 12) % 12;
+    const chordRootDef = TWELVE_GUITAR_ROOTS[chordRootSemi];
+    const chordDisplayRoot =
+      chordRootDef.preferFlat && chordRootDef.enharmonic
+        ? chordRootDef.enharmonic
+        : chordRootDef.cipher;
+    const formula = GUITAR_CHORD_FORMULAS[rt.familyId];
+    const chordSymbol = `${chordDisplayRoot}${formula.symbolSuffix}`;
+    const samplePosition = catalog.find(
+      (p) =>
+        (p.root === chordRootDef.cipher || p.root === chordRootDef.enharmonic) &&
+        p.familyId === rt.familyId &&
+        p.voicingType !== 'triad'
+    );
+
+    return {
+      roleLabel: rt.roleLabel,
+      roleCategory: rt.roleCategory,
+      chordSymbol,
+      chordRoot: chordRootDef.cipher,
+      familyId: rt.familyId,
+      explanation: rt.explainFn(displayNote, chordSymbol),
+      samplePosition,
+    };
+  });
+
+  return {
+    note: displayNote,
+    notePt: rootMatch.pt,
+    semitone,
+    occurrences,
+    applications,
+  };
+}
+
+// =====================================================================
+// V3.2 — CAGED AVANÇADO (MAPA INTERLIGADO DAS 5 FORMAS C-A-G-E-D)
+// =====================================================================
+export interface CagedFormCardData {
+  form: GuitarCagedForm;
+  position: GuitarChordPosition;
+  isNativeFamily: boolean;
+  fretSpanLabel: string;
+  regionLabel: string;
+  rootStrings: number[]; // ex: [6, 1] ou [5]
+  prevForm: GuitarCagedForm;
+  nextForm: GuitarCagedForm;
+  connectionExplanation: string;
+  progressionChords: GuitarChordPosition[];
+}
+
+const CAGED_CONNECTIONS: Record<GuitarCagedForm, string> = {
+  C: 'A tônica no dedo 4 (5ª corda) da Forma C torna-se exatamente a âncora da pestana da Forma A logo acima.',
+  A: 'As notas agudas das cordas 2–4 da pestana na Forma A conectam-se diretamente às cordas soltas/pestana da Forma G.',
+  G: 'A tônica na 6ª e 1ª cordas (dedos 3 e 4) da Forma G marca o ponto exato onde inicia a pestana da Forma E.',
+  E: 'A tônica na 4ª corda (oitava central da Forma E) serve de ponto de partida para montar a Forma D logo à frente.',
+  D: 'As notas agudas da Forma D (cordas 1–3) coincidem com o bloco agudo da Forma C uma oitava acima.',
+};
+
+export function buildAdvancedCagedMap(
+  rootInput: string,
+  familyId: GuitarChordFamilyId = 'major',
+  tuningId: GuitarTuningId = 'standard'
+): CagedFormCardData[] {
+  const nativePositions = getPositionsForGuitarChord(rootInput, familyId, tuningId);
+  const isMinorTarget =
+    familyId === 'minor' ||
+    familyId === 'm7' ||
+    familyId === 'm9' ||
+    familyId === 'm6' ||
+    familyId === 'm11' ||
+    familyId === 'm13' ||
+    familyId === 'mMaj7' ||
+    familyId === 'm7b5';
+  const fallbackFamily: GuitarChordFamilyId = isMinorTarget ? 'minor' : 'major';
+  const fallbackPositions = getPositionsForGuitarChord(rootInput, fallbackFamily, tuningId);
+
+  const cards: CagedFormCardData[] = [];
+  for (let i = 0; i < CAGED_ORDER.length; i++) {
+    const form = CAGED_ORDER[i];
+    const nativeMatch = nativePositions.find((p) => p.cagedForm === form);
+    const chosen = nativeMatch || fallbackPositions.find((p) => p.cagedForm === form);
+    if (!chosen) continue;
+
+    const positive = chosen.frets.filter((f) => f > 0);
+    const minF = positive.length > 0 ? Math.min(...positive) : 0;
+    const maxF = positive.length > 0 ? Math.max(...positive) : 0;
+    const rootStrings = chosen.stringNotes.filter((sn) => sn.isRoot).map((sn) => sn.stringNumber);
+
+    // Monta progressão I-IV-V (ou i-iv-V7) dentro da mesma região do braço para aplicação prática
+    const fourthRoot = transposeRootCipher(chosen.root, 5);
+    const fifthRoot = transposeRootCipher(chosen.root, 7);
+    const ivFam: GuitarChordFamilyId = isMinorTarget ? 'minor' : 'major';
+    const vFam: GuitarChordFamilyId = '7';
+    const ivPos = pickClosestPosition(fourthRoot, ivFam, chosen.baseFret, tuningId);
+    const vPos = pickClosestPosition(fifthRoot, vFam, chosen.baseFret, tuningId);
+    const progressionChords = [chosen, ivPos, vPos].filter((p): p is GuitarChordPosition =>
+      Boolean(p)
+    );
+
+    cards.push({
+      form,
+      position: chosen,
+      isNativeFamily: Boolean(nativeMatch),
+      fretSpanLabel: chosen.frets.includes(0) ? `Casas 0–${Math.max(3, maxF)}` : `Casas ${minF}–${maxF}`,
+      regionLabel:
+        chosen.region === 'aberta'
+          ? 'Região Aberta'
+          : chosen.region === 'media'
+            ? 'Região Média'
+            : 'Região Aguda',
+      rootStrings,
+      prevForm: CAGED_ORDER[(i + CAGED_ORDER.length - 1) % CAGED_ORDER.length],
+      nextForm: CAGED_ORDER[(i + 1) % CAGED_ORDER.length],
+      connectionExplanation: CAGED_CONNECTIONS[form],
+      progressionChords,
+    });
+  }
+
+  return cards.sort((a, b) => a.position.baseFret - b.position.baseFret);
+}
+
+// =====================================================================
+// V3.2 — NÍVEL 4: RECONHECIMENTO AUDITIVO DE PROGRESSÕES REAIS
+// =====================================================================
+export interface EarProgressionOption {
+  id: string;
+  label: string;
+  romanFormula: string;
+  chordsLabel: string;
+  positions: GuitarChordPosition[];
+}
+
+export interface EarProgressionDrill {
+  id: string;
+  root: string;
+  prompt: string;
+  helperText: string;
+  targetPositions: GuitarChordPosition[];
+  correctOptionId: string;
+  options: EarProgressionOption[];
+  explanation: string;
+}
+
+export function generateEarProgressionDrills(
+  position: GuitarChordPosition
+): EarProgressionDrill[] {
+  const tuningId = position.tuningId;
+  const r1 = position.root;
+  const r2 = transposeRootCipher(r1, 2);
+  const r4 = transposeRootCipher(r1, 5);
+  const r5 = transposeRootCipher(r1, 7);
+  const r6 = transposeRootCipher(r1, 9);
+
+  const buildChain = (targets: Array<{ r: string; f: GuitarChordFamilyId }>): GuitarChordPosition[] =>
+    targets
+      .map((t, idx) =>
+        idx === 0 && t.r === position.root && t.f === position.familyId
+          ? position
+          : pickClosestPosition(t.r, t.f, position.baseFret, tuningId)
+      )
+      .filter((p): p is GuitarChordPosition => Boolean(p));
+
+  const templates: Array<{
+    id: string;
+    label: string;
+    romanFormula: string;
+    targets: Array<{ r: string; f: GuitarChordFamilyId }>;
+  }> = [
+    {
+      id: 'prog_1_4_5',
+      label: 'I → IV → V (Clássico Maior)',
+      romanFormula: 'I - IV - V',
+      targets: [
+        { r: r1, f: 'major' },
+        { r: r4, f: 'major' },
+        { r: r5, f: '7' },
+      ],
+    },
+    {
+      id: 'prog_2_5_1',
+      label: 'ii → V7 → Imaj7 (Cadência Jazz/MPB)',
+      romanFormula: 'ii - V7 - Imaj7',
+      targets: [
+        { r: r2, f: 'm7' },
+        { r: r5, f: '7' },
+        { r: r1, f: 'maj7' },
+      ],
+    },
+    {
+      id: 'prog_1_5_6_4',
+      label: 'I → V → vi → IV (Pop / Rock)',
+      romanFormula: 'I - V - vi - IV',
+      targets: [
+        { r: r1, f: 'major' },
+        { r: r5, f: 'major' },
+        { r: r6, f: 'minor' },
+        { r: r4, f: 'major' },
+      ],
+    },
+    {
+      id: 'prog_minor_1_4_5',
+      label: 'i → iv → V7 (Cadência Menor)',
+      romanFormula: 'i - iv - V7',
+      targets: [
+        { r: r1, f: 'minor' },
+        { r: r4, f: 'minor' },
+        { r: r5, f: '7' },
+      ],
+    },
+  ];
+
+  const options: EarProgressionOption[] = templates
+    .map((tpl) => {
+      const positions = buildChain(tpl.targets);
+      return {
+        id: tpl.id,
+        label: tpl.label,
+        romanFormula: tpl.romanFormula,
+        chordsLabel: positions.map((p) => p.symbol).join(' → '),
+        positions,
+      };
+    })
+    .filter((o) => o.positions.length >= 3);
+
+  const isMinorContext =
+    position.familyId === 'minor' ||
+    position.familyId === 'm7' ||
+    position.familyId === 'm9';
+  const primaryCorrectId = isMinorContext
+    ? 'prog_minor_1_4_5'
+    : position.familyId === 'maj7' || position.familyId === '7' || position.familyId === '9'
+      ? 'prog_2_5_1'
+      : 'prog_1_4_5';
+
+  const primaryOpt = options.find((o) => o.id === primaryCorrectId) || options[0];
+  const secondaryOpt = options.find((o) => o.id === 'prog_1_5_6_4') || options[1] || options[0];
+
+  const drills: EarProgressionDrill[] = [];
+  if (primaryOpt) {
+    drills.push({
+      id: `ear-prog-1-${position.id}`,
+      root: r1,
+      prompt: 'Ouça a sequência harmônica executada na guitarra e identifique a progressão real.',
+      helperText: `Centro tonal de referência: ${r1}. Repare no movimento de tensão dominante (V7) e resolução.`,
+      targetPositions: primaryOpt.positions,
+      correctOptionId: primaryOpt.id,
+      options,
+      explanation: `Você ouviu ${primaryOpt.label}: ${primaryOpt.chordsLabel}.`,
+    });
+  }
+  if (secondaryOpt && secondaryOpt.id !== primaryOpt?.id) {
+    drills.push({
+      id: `ear-prog-2-${position.id}`,
+      root: r1,
+      prompt: 'Segundo desafio auditivo: reconheça esta cadência completa de 4 acordes.',
+      helperText: `Observe a passagem pelo acorde relativo menor (${r6}m).`,
+      targetPositions: secondaryOpt.positions,
+      correctOptionId: secondaryOpt.id,
+      options,
+      explanation: `A cadência executada foi ${secondaryOpt.label}: ${secondaryOpt.chordsLabel}.`,
+    });
+  }
+
+  return drills;
+}
+
+// =====================================================================
+// V3.2 — NÍVEL 5: SUBSTITUIÇÕES HARMÔNICAS COMPATÍVEIS
+// =====================================================================
+export interface HarmonicSubstitutionOption {
+  id: string;
+  categoryLabel: 'Relativa Direta' | 'Extensão / Cor' | 'SubV7 (Trítono)' | 'Passagem Diminuta';
+  targetPosition: GuitarChordPosition;
+  sharedNotes: string[];
+  theoryRationale: string;
+}
+
+export function generateHarmonicSubstitutions(
+  position: GuitarChordPosition
+): HarmonicSubstitutionOption[] {
+  const tuningId = position.tuningId;
+  const subs: HarmonicSubstitutionOption[] = [];
+
+  const addCandidate = (
+    categoryLabel: HarmonicSubstitutionOption['categoryLabel'],
+    targetRoot: string,
+    targetFamily: GuitarChordFamilyId,
+    rationale: string
+  ) => {
+    const candidate = pickClosestPosition(targetRoot, targetFamily, position.baseFret, tuningId);
+    if (!candidate || candidate.id === position.id) return;
+    if (subs.some((s) => s.targetPosition.id === candidate.id)) return;
+    const sharedNotes = position.notes.filter((n) => candidate.notes.includes(n));
+    subs.push({
+      id: `sub-${candidate.id}`,
+      categoryLabel,
+      targetPosition: candidate,
+      sharedNotes,
+      theoryRationale: rationale,
+    });
+  };
+
+  const isMinor =
+    position.familyId === 'minor' ||
+    position.familyId === 'm7' ||
+    position.familyId === 'm9' ||
+    position.familyId === 'm6' ||
+    position.familyId === 'm11' ||
+    position.familyId === 'm13';
+
+  const isDominant =
+    position.familyId === '7' ||
+    position.familyId === '9' ||
+    position.familyId === '13' ||
+    position.familyId === '7sus4' ||
+    position.familyId === '7b9' ||
+    position.familyId === '7#9' ||
+    position.familyId === '7b13' ||
+    position.familyId === '7alt';
+
+  if (isDominant) {
+    // SubV7 (Trítono: +6 semitons) — compartilha exatamente o trítono 3ª <-> b7!
+    const tritoneRoot = transposeRootCipher(position.root, 6);
+    addCandidate(
+      'SubV7 (Trítono)',
+      tritoneRoot,
+      '7b5',
+      `Substituição pelo SubV7 (${tritoneRoot}7b5): mantém o mesmo trítono entre 3ª e b7 para resolver por semitom na tônica.`
+    );
+    addCandidate(
+      'SubV7 (Trítono)',
+      tritoneRoot,
+      '7',
+      `Substituição pelo dominante substituto ${tritoneRoot}7 criando linha cromática descendente no baixo.`
+    );
+    addCandidate(
+      'Extensão / Cor',
+      position.root,
+      position.familyId === '13' ? '7sus4' : '13',
+      `Enriquecimento tímbrico sobre o mesmo centro dominante de ${position.root}, preservando função de tensão.`
+    );
+    const dimAbove = transposeRootCipher(position.root, 4);
+    addCandidate(
+      'Passagem Diminuta',
+      dimAbove,
+      'dim7',
+      `O acorde diminuto sobre a terça (${dimAbove}dim7) reproduz ${position.root}7(b9) sem fundamental.`
+    );
+  } else if (isMinor) {
+    // Relativa Maior (+3 semitons)
+    const relMajorRoot = transposeRootCipher(position.root, 3);
+    addCandidate(
+      'Relativa Direta',
+      relMajorRoot,
+      'maj7',
+      `${relMajorRoot}maj7 é o acorde relativo maior de ${position.symbol}, compartilhando a tríade estrutural.`
+    );
+    addCandidate(
+      'Extensão / Cor',
+      position.root,
+      position.familyId === 'm9' ? 'm11' : 'm9',
+      `Adiciona a 9ª/11ª para ampliar a cor modal sem alterar a função menor de ${position.symbol}.`
+    );
+    addCandidate(
+      'Extensão / Cor',
+      position.root,
+      'm6',
+      `Substituição Dórica (${position.root}m6), muito usada como acorde de repouso no Jazz menor e MPB.`
+    );
+  } else {
+    // Relativa Menor (+9 semitons / 6º grau) & III grau menor (+4 semitons)
+    const relMinorRoot = transposeRootCipher(position.root, 9);
+    const mediantRoot = transposeRootCipher(position.root, 4);
+    addCandidate(
+      'Relativa Direta',
+      relMinorRoot,
+      'm7',
+      `${relMinorRoot}m7 é a relativa menor de ${position.symbol} (vi grau), compartilhando 3 notas estruturais.`
+    );
+    addCandidate(
+      'Relativa Direta',
+      mediantRoot,
+      'm7',
+      `${mediantRoot}m7 (iii grau) compartilha 3ª, 5ª e 7M de ${position.root}maj7, atuando como tônica sem o baixo fundamental.`
+    );
+    addCandidate(
+      'Extensão / Cor',
+      position.root,
+      position.familyId === '6/9' ? 'maj9' : '6/9',
+      `Troca a sonoridade base de ${position.symbol} pela abertura cristalina de ${position.root}6/9 / maj9.`
+    );
+  }
+
+  return subs;
+}

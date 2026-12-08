@@ -114,9 +114,9 @@ export const GUITAR_CATEGORY_GROUPS: Array<{ id: GuitarChordCategoryGroup | 'tod
   { id: 'power', label: 'Power Chords' },
   { id: 'suspensos', label: 'Suspensos (sus)' },
   { id: 'sextas', label: 'Sextas (6 / m6)' },
-  { id: 'setimas', label: 'Sétimas (7 / maj7 / m7)' },
+  { id: 'setimas', label: 'Sétimas (7 / maj7 / m7 / 7sus4)' },
   { id: 'nonas', label: 'Nonas (add9 / 9)' },
-  { id: 'extensoes', label: 'Extensões (11 / 13)' },
+  { id: 'extensoes', label: 'Extensões (6/9 / 11 / 13)' },
   { id: 'alterados', label: 'Alterados & Jazz' },
 ];
 

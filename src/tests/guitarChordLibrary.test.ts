@@ -20,8 +20,8 @@ import {
 import { GuitarChordFamilyId } from '../academia/biblioteca/instruments/guitarra/guitarTypes';
 
 describe('Guitar Academy V3.0 — Biblioteca de Acordes de Guitarra (Braço Inteiro 0–17)', () => {
-  it('1. Possui todas as 33 famílias oficiais e 12 fundamentais com cobertura total no catálogo padrão', () => {
-    assert.equal(GUITAR_FAMILY_LIST.length, 33);
+  it('1. Possui todas as 35 famílias oficiais e 12 fundamentais com cobertura total no catálogo padrão', () => {
+    assert.equal(GUITAR_FAMILY_LIST.length, 35);
     assert.equal(TWELVE_GUITAR_ROOTS.length, 12);
     assert.ok(GUITAR_CHORD_CATALOG.length >= 2500, `Catálogo esperado >= 2500 posições, obtido ${GUITAR_CHORD_CATALOG.length}`);
 
@@ -92,6 +92,12 @@ describe('Guitar Academy V3.0 — Biblioteca de Acordes de Guitarra (Braço Inte
     const cagedForms = new Set(cMajorPositions.map((p) => p.cagedForm).filter(Boolean));
     for (const form of ['C', 'A', 'G', 'E', 'D'] as const) {
       assert.ok(cagedForms.has(form), `CAGED para C maior deve conter a forma ${form}`);
+    }
+
+    const aMinorPositions = generateGuitarPositionsForChord('A', 'minor', 'standard');
+    const minorCagedForms = new Set(aMinorPositions.map((p) => p.cagedForm).filter(Boolean));
+    for (const form of ['C', 'A', 'G', 'E', 'D'] as const) {
+      assert.ok(minorCagedForms.has(form), `CAGED para A menor deve conter a forma ${form}`);
     }
 
     const triads = cMajorPositions.filter((p) => p.voicingType === 'triad');
