@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Lock, X } from 'lucide-react';
 import { NavigationTab, UserProgress, Lesson } from './types';
 import { storageService } from './services/storageService';
@@ -40,7 +40,9 @@ import { CourseSelectionModal } from './components/curriculum/CourseSelectionMod
 import { StudyLibraryView } from './components/library/StudyLibraryView';
 import { ProgressView } from './components/progress/ProgressView';
 import { SettingsView } from './components/settings/SettingsView';
-import { DiagnosticsView } from './components/diagnostics/DiagnosticsView';
+const DiagnosticsView = lazy(() =>
+  import('./components/diagnostics/DiagnosticsView').then((m) => ({ default: m.DiagnosticsView }))
+);
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { SplashScreen } from './components/common/SplashScreen';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -48,10 +50,14 @@ import { AuthView } from './components/auth/AuthView';
 import { LoginModal } from './components/auth/LoginModal';
 import { LegacyDataModal } from './components/auth/LegacyDataModal';
 import { UserProfileModal } from './components/profile/UserProfileModal';
-import { TeacherDashboardView } from './components/teacher/TeacherDashboardView';
+const TeacherDashboardView = lazy(() =>
+  import('./components/teacher/TeacherDashboardView').then((m) => ({ default: m.TeacherDashboardView }))
+);
 import { StudentJoinClassModal } from './components/teacher/StudentJoinClassModal';
 import { StudentPrivacyNotice } from './components/teacher/StudentPrivacyNotice';
-import { AdminPortalView } from './components/admin/AdminPortalView';
+const AdminPortalView = lazy(() =>
+  import('./components/admin/AdminPortalView').then((m) => ({ default: m.AdminPortalView }))
+);
 import { ChordModalProvider } from './contexts/ChordModalContext';
 import { ChordPreviewModal } from './components/chords/ChordPreviewModal';
 import { TeacherService } from './services/teacherService';
@@ -506,7 +512,11 @@ function MainAppContent() {
   // 4. SEPARAÇÃO ESTRITA DE AMBIENTES:
   // Administrador autenticado visualiza exclusivamente o painel administrativo (Admin Suite)
   if (isAdmin && !adminPreviewMode) {
-    return <AdminPortalView />;
+    return (
+      <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando painel administrativo...</div>}>
+        <AdminPortalView />
+      </Suspense>
+    );
   }
 
   return (
@@ -738,7 +748,11 @@ function MainAppContent() {
 
               {/* TAB 13: Técnica */}
               {currentTab === 'technique' && (
-                <TechniqueView onOpenMetronomeAtBpm={handleOpenMetronomeAtBpm} />
+                <TechniqueView
+                  onOpenMetronomeAtBpm={handleOpenMetronomeAtBpm}
+                  progress={progress}
+                  onUpdateProgress={setProgress}
+                />
               )}
 
               {/* TAB 14: Biblioteca de Estudos */}
@@ -766,18 +780,22 @@ function MainAppContent() {
 
               {/* TAB 17: Diagnóstico do Sistema & Auditoria Técnica */}
               {currentTab === 'diagnostics' && (
-                <DiagnosticsView
-                  progress={progress}
-                  onUpdateProgress={setProgress}
-                  onNavigateTab={(tab) => navigateToTab(tab, null)}
-                />
+                <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando diagnóstico...</div>}>
+                  <DiagnosticsView
+                    progress={progress}
+                    onUpdateProgress={setProgress}
+                    onNavigateTab={(tab) => navigateToTab(tab, null)}
+                  />
+                </Suspense>
               )}
 
               {/* TAB 18: Gestão Pedagógica & Analytics do Professor (Acesso restrito a professor/admin) */}
               {currentTab === 'teacher-dashboard' && isTeacher && (
-                <TeacherDashboardView
-                  onBackToApp={() => navigateToTab('home', null)}
-                />
+                <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando painel do professor...</div>}>
+                  <TeacherDashboardView
+                    onBackToApp={() => navigateToTab('home', null)}
+                  />
+                </Suspense>
               )}
             </div>
 

@@ -64,9 +64,9 @@ export const GuitarLibraryView: React.FC<GuitarLibraryViewProps> = ({
 }) => {
   const [tuningId, setTuningId] = useState<GuitarTuningId>('standard');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedRoot, setSelectedRoot] = useState<string | 'todos'>('C');
+  const [selectedRoot, setSelectedRoot] = useState<string | 'todos'>('todos');
   const [selectedCategoryGroup, setSelectedCategoryGroup] = useState<GuitarChordCategoryGroup | 'todas'>('todas');
-  const [selectedFamily, setSelectedFamily] = useState<GuitarChordFamilyId | 'todas'>('major');
+  const [selectedFamily, setSelectedFamily] = useState<GuitarChordFamilyId | 'todas'>('todas');
 
   const [selectedRegion, setSelectedRegion] = useState<GuitarNeckRegion | 'todas'>('todas');
   const [selectedCaged, setSelectedCaged] = useState<GuitarCagedForm | 'todas'>('todas');
@@ -204,9 +204,9 @@ export const GuitarLibraryView: React.FC<GuitarLibraryViewProps> = ({
 
   const resetAllFilters = () => {
     setSearchTerm('');
-    setSelectedRoot('C');
+    setSelectedRoot('todos');
     setSelectedCategoryGroup('todas');
-    setSelectedFamily('major');
+    setSelectedFamily('todas');
     setSelectedRegion('todas');
     setSelectedCaged('todas');
     setSelectedVoicing('todos');

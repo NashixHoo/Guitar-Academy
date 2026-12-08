@@ -374,6 +374,191 @@ export interface GuitarChordPracticeProgress {
   completedLevels?: number[];
 }
 
+export type GuitarTechniqueModuleId =
+  | 'picking'
+  | 'legato'
+  | 'bends_vibrato'
+  | 'slides_articulation'
+  | 'speed_endurance'
+  | 'expressiveness';
+
+export type GuitarTechniqueLevel = 'iniciante' | 'intermediario' | 'avancado';
+
+export type GuitarTechniqueMetricId =
+  | 'rhythmic_precision'
+  | 'note_accuracy'
+  | 'synchronization'
+  | 'intonation'
+  | 'stability'
+  | 'fluidity'
+  | 'endurance';
+
+export type EvaluationMeasurementSource = 'audio_measured' | 'guided_evaluation';
+
+export interface GuitarTechniqueMetricResult {
+  metricId: GuitarTechniqueMetricId;
+  score: number; // 0..100
+  measurementSource: EvaluationMeasurementSource;
+  details: string;
+}
+
+export interface GuitarTechniqueMetricBucket {
+  averageScore: number;
+  lastScore: number;
+  samplesCount: number;
+  measurementSource: EvaluationMeasurementSource;
+}
+
+export interface GuitarTechniqueExerciseStats {
+  exerciseId: string;
+  moduleId: GuitarTechniqueModuleId;
+  level: GuitarTechniqueLevel;
+  attempts: number;
+  hits: number;
+  misses: number;
+  accuracyPercent: number;
+  bestBpm: number;
+  lastBpm: number;
+  mastered: boolean;
+  masteredDate?: string;
+  lastPracticedDate: string; // YYYY-MM-DD
+  metricsHistory: Partial<Record<GuitarTechniqueMetricId, GuitarTechniqueMetricBucket>>;
+}
+
+export interface GuitarTechniqueModuleProgress {
+  moduleId: GuitarTechniqueModuleId;
+  unlockedLevel: GuitarTechniqueLevel;
+  completedLevels: GuitarTechniqueLevel[];
+  attempts: number;
+  hits: number;
+  misses: number;
+  bestBpm: number;
+}
+
+export interface GuitarTechniqueSessionSummary {
+  id: string;
+  date: string;
+  timestamp: string;
+  moduleId: GuitarTechniqueModuleId;
+  exerciseId: string;
+  level: GuitarTechniqueLevel;
+  bpm: number;
+  durationSeconds: number;
+  overallScore: number;
+  isPassed: boolean;
+  metrics: GuitarTechniqueMetricResult[];
+  audioLatencyMs?: number;
+  detectedNotesCount?: number;
+}
+
+export interface GuitarTechniqueProgress {
+  modules: Partial<Record<GuitarTechniqueModuleId, GuitarTechniqueModuleProgress>>;
+  exercises: Record<string, GuitarTechniqueExerciseStats>;
+  globalMetrics: Partial<Record<GuitarTechniqueMetricId, GuitarTechniqueMetricBucket>>;
+  recentSessions: GuitarTechniqueSessionSummary[];
+  totalDrillsCompleted: number;
+  lastPracticedExerciseId?: string;
+}
+
+// =============================================================
+// MOTOR DE INTELIGÊNCIA AUDITIVA & PERCEPÇÃO MUSICAL (PATCH V3.4)
+// =============================================================
+export type EarTrainingModuleId =
+  | 'note_recognition'
+  | 'intervals'
+  | 'chord_recognition'
+  | 'progressions'
+  | 'transcription'
+  | 'rhythm';
+
+export type EarTrainingLevel = 'iniciante' | 'intermediario' | 'avancado';
+
+export type EarEvaluationSource =
+  | 'audio_measured'      // Medição acústica real por microfone (DSP) ou timestamps reais de tap rítmico
+  | 'ear_quiz_verified'   // Identificação objetiva verificada contra exemplo sonoro determinístico
+  | 'guided_evaluation';  // Autoavaliação guiada na guitarra física ou vocal sem captura acústica
+
+export type EarTrainingIndicatorId =
+  | 'note_recognition'
+  | 'intervals'
+  | 'chords'
+  | 'progressions'
+  | 'transcription'
+  | 'rhythm';
+
+export interface EarTrainingIndicatorBucket {
+  averageScore: number;
+  lastScore: number;
+  samplesCount: number;
+  realMeasuredSamples: number;
+  guidedSamples: number;
+  lastSource: EarEvaluationSource;
+}
+
+export interface EarTrainingSpacedItem {
+  itemKey: string;
+  moduleId: EarTrainingModuleId;
+  level: EarTrainingLevel;
+  label: string;
+  attempts: number;
+  correct: number;
+  streak: number;
+  intervalDays: number;
+  easeFactor: number;
+  lastReviewedDate: string;
+  nextReviewDate: string;
+  lastWasCorrect: boolean;
+}
+
+export interface EarTrainingExerciseStats {
+  exerciseId: string;
+  moduleId: EarTrainingModuleId;
+  level: EarTrainingLevel;
+  attempts: number;
+  hits: number;
+  misses: number;
+  accuracyPercent: number;
+  mastered: boolean;
+  masteredDate?: string;
+  lastPracticedDate: string;
+}
+
+export interface EarTrainingModuleProgress {
+  moduleId: EarTrainingModuleId;
+  unlockedLevel: EarTrainingLevel;
+  completedLevels: EarTrainingLevel[];
+  attempts: number;
+  hits: number;
+  misses: number;
+}
+
+export interface EarTrainingSessionSummary {
+  id: string;
+  date: string;
+  timestamp: string;
+  moduleId: EarTrainingModuleId;
+  exerciseId: string;
+  level: EarTrainingLevel;
+  promptLabel: string;
+  selectedAnswer: string;
+  expectedAnswer: string;
+  isCorrect: boolean;
+  score: number; // 0..100
+  measurementSource: EarEvaluationSource;
+  indicatorId: EarTrainingIndicatorId;
+  durationSeconds: number;
+}
+
+export interface EarTrainingProgress {
+  modules: Partial<Record<EarTrainingModuleId, EarTrainingModuleProgress>>;
+  exercises: Record<string, EarTrainingExerciseStats>;
+  indicators: Partial<Record<EarTrainingIndicatorId, EarTrainingIndicatorBucket>>;
+  spacedQueue: Record<string, EarTrainingSpacedItem>;
+  recentSessions: EarTrainingSessionSummary[];
+  totalChallengesCompleted: number;
+  lastPracticedModuleId?: EarTrainingModuleId;
+}
+
 export interface UserProgress {
   currentLessonId: string;
   completedLessons: string[];
@@ -396,6 +581,8 @@ export interface UserProgress {
   practiceSessions?: PracticeSessionRecord[];
   manualPracticeLogs?: ManualPracticeLogEntry[];
   guitarChordPractice?: GuitarChordPracticeProgress;
+  guitarTechniquePractice?: GuitarTechniqueProgress;
+  earTrainingProgress?: EarTrainingProgress;
   lastAccessedCourseId?: 'violao' | 'guitarra' | 'canonical' | 'solo' | 'baixo' | 'teclado' | 'bateria';
   courseLastLesson?: Record<string, string>;
   primaryCourseId?: 'violao' | 'guitarra' | 'canonical' | 'solo' | 'baixo' | 'teclado' | 'bateria';

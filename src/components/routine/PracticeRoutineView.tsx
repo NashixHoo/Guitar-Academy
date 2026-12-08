@@ -31,7 +31,9 @@ import {
   HelpCircle,
   ShieldCheck,
   Check,
-  X
+  X,
+  Activity,
+  Headphones
 } from 'lucide-react';
 import { IllustrativeCard } from '../common/IllustrativeCard';
 import { SCREEN_ARTWORKS } from '../../data/visualGallery';
@@ -39,6 +41,18 @@ import { SCREEN_ARTWORKS } from '../../data/visualGallery';
 const GuitarPracticeView = lazy(() =>
   import('../../academia/biblioteca/components/GuitarPracticeView').then((mod) => ({
     default: mod.GuitarPracticeView,
+  }))
+);
+
+const GuitarTechniqueView = lazy(() =>
+  import('../../academia/tecnica/GuitarTechniqueView').then((mod) => ({
+    default: mod.GuitarTechniqueView,
+  }))
+);
+
+const EarTrainingLabView = lazy(() =>
+  import('../../academia/ouvido/EarTrainingLabView').then((mod) => ({
+    default: mod.EarTrainingLabView,
   }))
 );
 
@@ -62,11 +76,12 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
   onUpdateProgress,
   onSelectLesson,
   onNavigateTab,
+  onOpenMetronomeAtBpm,
   initialGuitarTarget = null,
   onConsultGuitarPositionInLibrary,
   onReturnToLibrary,
 }) => {
-  const [practiceSubMode, setPracticeSubMode] = useState<'daily' | 'guitar_chords'>(
+  const [practiceSubMode, setPracticeSubMode] = useState<'daily' | 'guitar_chords' | 'guitar_technique' | 'ear_training'>(
     initialGuitarTarget ? 'guitar_chords' : 'daily'
   );
 
@@ -445,14 +460,54 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
               setPracticeSubMode('guitar_chords');
             }
           }}
-          className={`flex-1 min-w-[220px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 min-w-[200px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
             practiceSubMode === 'guitar_chords'
               ? 'bg-[#7B1E2B] text-white shadow-xs'
               : 'text-[#4D4D54] hover:text-[#25252A] hover:bg-[#F8F7F4]'
           }`}
         >
           <Guitar className="w-4 h-4" />
-          <span>Prática de Acordes & Braço (Guitarra)</span>
+          <span>Prática de Acordes & Braço</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (practiceSubMode !== 'guitar_technique') {
+              audioEngine.stopMetronome();
+              setIsMetronomeActive(false);
+              setIsSessionRunning(false);
+              setPracticeSubMode('guitar_technique');
+            }
+          }}
+          className={`flex-1 min-w-[200px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+            practiceSubMode === 'guitar_technique'
+              ? 'bg-[#7B1E2B] text-white shadow-xs'
+              : 'text-[#4D4D54] hover:text-[#25252A] hover:bg-[#F8F7F4]'
+          }`}
+        >
+          <Activity className="w-4 h-4" />
+          <span>Técnica & Performance (Guitarra)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (practiceSubMode !== 'ear_training') {
+              audioEngine.stopMetronome();
+              setIsMetronomeActive(false);
+              setIsSessionRunning(false);
+              setPracticeSubMode('ear_training');
+            }
+          }}
+          className={`flex-1 min-w-[180px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+            practiceSubMode === 'ear_training'
+              ? 'bg-[#7B1E2B] text-white shadow-xs'
+              : 'text-[#4D4D54] hover:text-[#25252A] hover:bg-[#F8F7F4]'
+          }`}
+        >
+          <Headphones className="w-4 h-4" />
+          <span>Ouvido Musical</span>
         </button>
       </div>
 
@@ -477,6 +532,33 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
               }
             }}
             onReturnToLibrary={onReturnToLibrary}
+          />
+        </Suspense>
+      ) : practiceSubMode === 'guitar_technique' ? (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#D9D9D9] rounded-2xl p-8 text-center text-sm font-semibold text-[#666672]">
+              Carregando motor de técnica e performance da guitarra...
+            </div>
+          }
+        >
+          <GuitarTechniqueView
+            progress={progress}
+            onUpdateProgress={onUpdateProgress}
+            onOpenMetronomeAtBpm={onOpenMetronomeAtBpm}
+          />
+        </Suspense>
+      ) : practiceSubMode === 'ear_training' ? (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#D9D9D9] rounded-2xl p-8 text-center text-sm font-semibold text-[#666672]">
+              Carregando módulo Ouvido Musical...
+            </div>
+          }
+        >
+          <EarTrainingLabView
+            progress={progress}
+            onUpdateProgress={onUpdateProgress}
           />
         </Suspense>
       ) : (

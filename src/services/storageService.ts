@@ -9,6 +9,25 @@ import {
   GuitarChordPracticeSessionSummary,
   GuitarCompetencyId,
   GuitarCompetencyStats,
+  GuitarTechniqueModuleId,
+  GuitarTechniqueLevel,
+  GuitarTechniqueMetricId,
+  GuitarTechniqueMetricResult,
+  GuitarTechniqueMetricBucket,
+  GuitarTechniqueExerciseStats,
+  GuitarTechniqueModuleProgress,
+  GuitarTechniqueSessionSummary,
+  GuitarTechniqueProgress,
+  EarTrainingModuleId,
+  EarTrainingLevel,
+  EarEvaluationSource,
+  EarTrainingIndicatorId,
+  EarTrainingIndicatorBucket,
+  EarTrainingSpacedItem,
+  EarTrainingExerciseStats,
+  EarTrainingModuleProgress,
+  EarTrainingSessionSummary,
+  EarTrainingProgress,
 } from '../types';
 import {
   createInitialPedagogicalProfile,
@@ -17,6 +36,7 @@ import {
   LESSON_TO_SKILL_MAP,
   addDays,
 } from '../pedagogy/adaptiveEngine';
+import { computeNextSpacedItemState } from '../academia/ouvido/earSpacedRepetition';
 import {
   OfficialCourseId,
   COURSE_METADATA_MAP,
@@ -213,6 +233,182 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
     };
   }
 
+  // 8c. Estatísticas do Motor de Técnica & Performance da Guitarra (V3.3, isolado de guitarChordPractice)
+  const localTp = local.guitarTechniquePractice;
+  const cloudTp = cloud.guitarTechniquePractice;
+  let guitarTechniquePractice: GuitarTechniqueProgress | undefined = undefined;
+  if (localTp || cloudTp) {
+    const levelRank: Record<GuitarTechniqueLevel, number> = {
+      iniciante: 1,
+      intermediario: 2,
+      avancado: 3,
+    };
+    const mergedModules: Partial<Record<GuitarTechniqueModuleId, GuitarTechniqueModuleProgress>> = {
+      ...(cloudTp?.modules || {}),
+    };
+    for (const [modKey, lMod] of Object.entries(localTp?.modules || {})) {
+      const mid = modKey as GuitarTechniqueModuleId;
+      const cMod = mergedModules[mid];
+      if (!cMod && lMod) {
+        mergedModules[mid] = lMod;
+      } else if (cMod && lMod) {
+        const unlockedLevel =
+          levelRank[lMod.unlockedLevel] >= levelRank[cMod.unlockedLevel]
+            ? lMod.unlockedLevel
+            : cMod.unlockedLevel;
+        mergedModules[mid] = {
+          moduleId: mid,
+          unlockedLevel,
+          completedLevels: Array.from(
+            new Set<GuitarTechniqueLevel>([...(cMod.completedLevels || []), ...(lMod.completedLevels || [])])
+          ),
+          attempts: Math.max(cMod.attempts || 0, lMod.attempts || 0),
+          hits: Math.max(cMod.hits || 0, lMod.hits || 0),
+          misses: Math.max(cMod.misses || 0, lMod.misses || 0),
+          bestBpm: Math.max(cMod.bestBpm || 0, lMod.bestBpm || 0),
+        };
+      }
+    }
+
+    const mergedExercises: Record<string, GuitarTechniqueExerciseStats> = {
+      ...(cloudTp?.exercises || {}),
+    };
+    for (const [exId, lEx] of Object.entries(localTp?.exercises || {})) {
+      const cEx = mergedExercises[exId];
+      if (!cEx) {
+        mergedExercises[exId] = lEx;
+      } else {
+        const attempts = Math.max(cEx.attempts || 0, lEx.attempts || 0);
+        const hits = Math.max(cEx.hits || 0, lEx.hits || 0);
+        const misses = Math.max(cEx.misses || 0, lEx.misses || 0);
+        mergedExercises[exId] = {
+          ...cEx,
+          ...lEx,
+          attempts,
+          hits,
+          misses,
+          accuracyPercent: attempts > 0 ? Math.round((hits / attempts) * 100) : 0,
+          bestBpm: Math.max(cEx.bestBpm || 0, lEx.bestBpm || 0),
+          mastered: Boolean(cEx.mastered || lEx.mastered),
+          masteredDate: lEx.masteredDate || cEx.masteredDate,
+          metricsHistory: {
+            ...(cEx.metricsHistory || {}),
+            ...(lEx.metricsHistory || {}),
+          },
+        };
+      }
+    }
+
+    const tpSessionMap = new Map<string, GuitarTechniqueSessionSummary>();
+    (cloudTp?.recentSessions || []).forEach((s) => tpSessionMap.set(s.id, s));
+    (localTp?.recentSessions || []).forEach((s) => tpSessionMap.set(s.id, s));
+
+    guitarTechniquePractice = {
+      modules: mergedModules,
+      exercises: mergedExercises,
+      globalMetrics: {
+        ...(cloudTp?.globalMetrics || {}),
+        ...(localTp?.globalMetrics || {}),
+      },
+      recentSessions: Array.from(tpSessionMap.values()).slice(0, 60),
+      totalDrillsCompleted: Math.max(localTp?.totalDrillsCompleted || 0, cloudTp?.totalDrillsCompleted || 0),
+      lastPracticedExerciseId: localTp?.lastPracticedExerciseId || cloudTp?.lastPracticedExerciseId,
+    };
+  }
+
+  // 8d. Estatísticas do Motor de Inteligência Auditiva & Percepção Musical (V3.4, isolado)
+  const localEp = local.earTrainingProgress;
+  const cloudEp = cloud.earTrainingProgress;
+  let earTrainingProgress: EarTrainingProgress | undefined = undefined;
+  if (localEp || cloudEp) {
+    const earLevelRank: Record<EarTrainingLevel, number> = {
+      iniciante: 1,
+      intermediario: 2,
+      avancado: 3,
+    };
+    const mergedEarModules: Partial<Record<EarTrainingModuleId, EarTrainingModuleProgress>> = {
+      ...(cloudEp?.modules || {}),
+    };
+    for (const [modKey, lMod] of Object.entries(localEp?.modules || {})) {
+      const mid = modKey as EarTrainingModuleId;
+      const cMod = mergedEarModules[mid];
+      if (!cMod && lMod) {
+        mergedEarModules[mid] = lMod;
+      } else if (cMod && lMod) {
+        const unlockedLevel =
+          earLevelRank[lMod.unlockedLevel] >= earLevelRank[cMod.unlockedLevel]
+            ? lMod.unlockedLevel
+            : cMod.unlockedLevel;
+        mergedEarModules[mid] = {
+          moduleId: mid,
+          unlockedLevel,
+          completedLevels: Array.from(
+            new Set<EarTrainingLevel>([...(cMod.completedLevels || []), ...(lMod.completedLevels || [])])
+          ),
+          attempts: Math.max(cMod.attempts || 0, lMod.attempts || 0),
+          hits: Math.max(cMod.hits || 0, lMod.hits || 0),
+          misses: Math.max(cMod.misses || 0, lMod.misses || 0),
+        };
+      }
+    }
+
+    const mergedEarExercises: Record<string, EarTrainingExerciseStats> = {
+      ...(cloudEp?.exercises || {}),
+    };
+    for (const [exId, lEx] of Object.entries(localEp?.exercises || {})) {
+      const cEx = mergedEarExercises[exId];
+      if (!cEx) {
+        mergedEarExercises[exId] = lEx;
+      } else {
+        const attempts = Math.max(cEx.attempts || 0, lEx.attempts || 0);
+        const hits = Math.max(cEx.hits || 0, lEx.hits || 0);
+        const misses = Math.max(cEx.misses || 0, lEx.misses || 0);
+        const resolvedMastered = lEx.masteredDate || cEx.masteredDate;
+        mergedEarExercises[exId] = {
+          ...cEx,
+          ...lEx,
+          attempts,
+          hits,
+          misses,
+          accuracyPercent: attempts > 0 ? Math.round((hits / attempts) * 100) : 0,
+          mastered: Boolean(cEx.mastered || lEx.mastered),
+          ...(resolvedMastered ? { masteredDate: resolvedMastered } : {}),
+        };
+      }
+    }
+
+    const mergedSpacedQueue: Record<string, EarTrainingSpacedItem> = {
+      ...(cloudEp?.spacedQueue || {}),
+    };
+    for (const [key, lItem] of Object.entries(localEp?.spacedQueue || {})) {
+      const cItem = mergedSpacedQueue[key];
+      if (!cItem || (lItem.attempts || 0) >= (cItem.attempts || 0)) {
+        mergedSpacedQueue[key] = lItem;
+      }
+    }
+
+    const epSessionMap = new Map<string, EarTrainingSessionSummary>();
+    (cloudEp?.recentSessions || []).forEach((s) => epSessionMap.set(s.id, s));
+    (localEp?.recentSessions || []).forEach((s) => epSessionMap.set(s.id, s));
+
+    const lastMod = localEp?.lastPracticedModuleId || cloudEp?.lastPracticedModuleId;
+    earTrainingProgress = {
+      modules: mergedEarModules,
+      exercises: mergedEarExercises,
+      indicators: {
+        ...(cloudEp?.indicators || {}),
+        ...(localEp?.indicators || {}),
+      },
+      spacedQueue: mergedSpacedQueue,
+      recentSessions: Array.from(epSessionMap.values()).slice(0, 80),
+      totalChallengesCompleted: Math.max(
+        localEp?.totalChallengesCompleted || 0,
+        cloudEp?.totalChallengesCompleted || 0
+      ),
+      ...(lastMod ? { lastPracticedModuleId: lastMod } : {}),
+    };
+  }
+
   // 9. Perfil pedagógico adaptativo e matrícula de curso principal
   const primaryCourseId = local.primaryCourseId || cloud.primaryCourseId || getPrimaryCourseId(local);
   const unlockedElectives = Boolean(
@@ -236,6 +432,8 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
     practiceSessions,
     manualPracticeLogs,
     guitarChordPractice,
+    guitarTechniquePractice,
+    ...(earTrainingProgress ? { earTrainingProgress } : {}),
     lastStudyDate: getLocalDateString(),
   };
 
@@ -329,6 +527,21 @@ export const INITIAL_PROGRESS: UserProgress = {
     totalDrillsCompleted: 0,
     globalCompetencies: {},
     completedLevels: [],
+  },
+  guitarTechniquePractice: {
+    modules: {},
+    exercises: {},
+    globalMetrics: {},
+    recentSessions: [],
+    totalDrillsCompleted: 0,
+  },
+  earTrainingProgress: {
+    modules: {},
+    exercises: {},
+    indicators: {},
+    spacedQueue: {},
+    recentSessions: [],
+    totalChallengesCompleted: 0,
   },
   primaryCourseId: 'violao',
   unlockedElectives: false,
@@ -538,6 +751,75 @@ export function validateBackupData(data: unknown): BackupValidationResult {
               : [],
           }
         : INITIAL_PROGRESS.guitarChordPractice,
+    guitarTechniquePractice:
+      typeof progressCandidate.guitarTechniquePractice === 'object' &&
+      progressCandidate.guitarTechniquePractice !== null &&
+      !Array.isArray(progressCandidate.guitarTechniquePractice)
+        ? {
+            modules:
+              typeof progressCandidate.guitarTechniquePractice.modules === 'object' &&
+              progressCandidate.guitarTechniquePractice.modules !== null
+                ? progressCandidate.guitarTechniquePractice.modules
+                : {},
+            exercises:
+              typeof progressCandidate.guitarTechniquePractice.exercises === 'object' &&
+              progressCandidate.guitarTechniquePractice.exercises !== null
+                ? progressCandidate.guitarTechniquePractice.exercises
+                : {},
+            globalMetrics:
+              typeof progressCandidate.guitarTechniquePractice.globalMetrics === 'object' &&
+              progressCandidate.guitarTechniquePractice.globalMetrics !== null
+                ? progressCandidate.guitarTechniquePractice.globalMetrics
+                : {},
+            recentSessions: Array.isArray(progressCandidate.guitarTechniquePractice.recentSessions)
+              ? progressCandidate.guitarTechniquePractice.recentSessions
+              : [],
+            totalDrillsCompleted:
+              typeof progressCandidate.guitarTechniquePractice.totalDrillsCompleted === 'number'
+                ? Math.max(0, progressCandidate.guitarTechniquePractice.totalDrillsCompleted)
+                : 0,
+            ...(typeof progressCandidate.guitarTechniquePractice.lastPracticedExerciseId === 'string'
+              ? { lastPracticedExerciseId: progressCandidate.guitarTechniquePractice.lastPracticedExerciseId }
+              : {}),
+          }
+        : INITIAL_PROGRESS.guitarTechniquePractice,
+    earTrainingProgress:
+      typeof progressCandidate.earTrainingProgress === 'object' &&
+      progressCandidate.earTrainingProgress !== null &&
+      !Array.isArray(progressCandidate.earTrainingProgress)
+        ? {
+            modules:
+              typeof progressCandidate.earTrainingProgress.modules === 'object' &&
+              progressCandidate.earTrainingProgress.modules !== null
+                ? progressCandidate.earTrainingProgress.modules
+                : {},
+            exercises:
+              typeof progressCandidate.earTrainingProgress.exercises === 'object' &&
+              progressCandidate.earTrainingProgress.exercises !== null
+                ? progressCandidate.earTrainingProgress.exercises
+                : {},
+            indicators:
+              typeof progressCandidate.earTrainingProgress.indicators === 'object' &&
+              progressCandidate.earTrainingProgress.indicators !== null
+                ? progressCandidate.earTrainingProgress.indicators
+                : {},
+            spacedQueue:
+              typeof progressCandidate.earTrainingProgress.spacedQueue === 'object' &&
+              progressCandidate.earTrainingProgress.spacedQueue !== null
+                ? progressCandidate.earTrainingProgress.spacedQueue
+                : {},
+            recentSessions: Array.isArray(progressCandidate.earTrainingProgress.recentSessions)
+              ? progressCandidate.earTrainingProgress.recentSessions
+              : [],
+            totalChallengesCompleted:
+              typeof progressCandidate.earTrainingProgress.totalChallengesCompleted === 'number'
+                ? Math.max(0, progressCandidate.earTrainingProgress.totalChallengesCompleted)
+                : 0,
+            ...(typeof progressCandidate.earTrainingProgress.lastPracticedModuleId === 'string'
+              ? { lastPracticedModuleId: progressCandidate.earTrainingProgress.lastPracticedModuleId }
+              : {}),
+          }
+        : INITIAL_PROGRESS.earTrainingProgress,
     lastAccessedCourseId: progressCandidate.lastAccessedCourseId || 'guitarra',
     courseLastLesson: progressCandidate.courseLastLesson || INITIAL_PROGRESS.courseLastLesson,
   };
@@ -716,6 +998,23 @@ export const storageService = {
           globalCompetencies: {},
           completedLevels: [],
           ...(parsed.guitarChordPractice || {}),
+        },
+        guitarTechniquePractice: {
+          modules: {},
+          exercises: {},
+          globalMetrics: {},
+          recentSessions: [],
+          totalDrillsCompleted: 0,
+          ...(parsed.guitarTechniquePractice || {}),
+        },
+        earTrainingProgress: {
+          modules: {},
+          exercises: {},
+          indicators: {},
+          spacedQueue: {},
+          recentSessions: [],
+          totalChallengesCompleted: 0,
+          ...(parsed.earTrainingProgress || {}),
         },
         lastAccessedCourseId: parsed.lastAccessedCourseId || resolvedPrimary,
         courseLastLesson: {
@@ -1203,6 +1502,442 @@ export const storageService = {
         lastPracticedPositionId: params.positionId,
         globalCompetencies: updatedGlobalCompetencies,
         completedLevels: updatedLevels,
+      },
+    };
+
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  recordGuitarTechniqueAttempt(params: {
+    exerciseId: string;
+    moduleId: GuitarTechniqueModuleId;
+    level: GuitarTechniqueLevel;
+    bpm: number;
+    durationSeconds?: number;
+    overallScore: number;
+    isPassed: boolean;
+    metrics: GuitarTechniqueMetricResult[];
+    skillId?: string;
+    audioLatencyMs?: number;
+    detectedNotesCount?: number;
+    errorTag?: string;
+  }): UserProgress {
+    const current = this.loadProgress();
+    const todayLocal = getLocalDateString();
+    const existingTp: GuitarTechniqueProgress = current.guitarTechniquePractice || {
+      modules: {},
+      exercises: {},
+      globalMetrics: {},
+      recentSessions: [],
+      totalDrillsCompleted: 0,
+    };
+
+    const prevEx: GuitarTechniqueExerciseStats = existingTp.exercises[params.exerciseId] || {
+      exerciseId: params.exerciseId,
+      moduleId: params.moduleId,
+      level: params.level,
+      attempts: 0,
+      hits: 0,
+      misses: 0,
+      accuracyPercent: 0,
+      bestBpm: 0,
+      lastBpm: params.bpm,
+      mastered: false,
+      lastPracticedDate: todayLocal,
+      metricsHistory: {},
+    };
+
+    const nextAttempts = prevEx.attempts + 1;
+    const nextHits = prevEx.hits + (params.isPassed ? 1 : 0);
+    const nextMisses = prevEx.misses + (params.isPassed ? 0 : 1);
+    const nextAccuracy = Math.round((nextHits / nextAttempts) * 100);
+    const bpmValue = Math.max(30, Math.round(params.bpm || 60));
+    const nextBestBpm = params.isPassed ? Math.max(prevEx.bestBpm, bpmValue) : prevEx.bestBpm;
+
+    // Critério estrito de domínio técnico: exige >= 2 acertos e >= 80% de taxa de sucesso (ou >= 3 tentativas com >= 75%)
+    const isNowMastered =
+      prevEx.mastered ||
+      (params.isPassed &&
+        ((nextAttempts >= 2 && nextAccuracy >= 80 && nextHits >= 2) ||
+          (nextAttempts >= 3 && nextAccuracy >= 75)));
+
+    const updatedExMetrics: Partial<Record<GuitarTechniqueMetricId, GuitarTechniqueMetricBucket>> = {
+      ...(prevEx.metricsHistory || {}),
+    };
+    const updatedGlobalMetrics: Partial<Record<GuitarTechniqueMetricId, GuitarTechniqueMetricBucket>> = {
+      ...(existingTp.globalMetrics || {}),
+    };
+
+    for (const metric of params.metrics) {
+      const prevExBucket = updatedExMetrics[metric.metricId];
+      const exCount = (prevExBucket?.samplesCount || 0) + 1;
+      const exAvg = Math.round(
+        (((prevExBucket?.averageScore || 0) * (exCount - 1)) + metric.score) / exCount
+      );
+      updatedExMetrics[metric.metricId] = {
+        averageScore: exAvg,
+        lastScore: Math.round(metric.score),
+        samplesCount: exCount,
+        measurementSource: metric.measurementSource,
+      };
+
+      const prevGlobalBucket = updatedGlobalMetrics[metric.metricId];
+      const glCount = (prevGlobalBucket?.samplesCount || 0) + 1;
+      const glAvg = Math.round(
+        (((prevGlobalBucket?.averageScore || 0) * (glCount - 1)) + metric.score) / glCount
+      );
+      updatedGlobalMetrics[metric.metricId] = {
+        averageScore: glAvg,
+        lastScore: Math.round(metric.score),
+        samplesCount: glCount,
+        measurementSource: metric.measurementSource,
+      };
+    }
+
+    const resolvedMasteredDate = isNowMastered ? (prevEx.masteredDate || todayLocal) : undefined;
+    const updatedExerciseStats: GuitarTechniqueExerciseStats = {
+      ...prevEx,
+      exerciseId: params.exerciseId,
+      moduleId: params.moduleId,
+      level: params.level,
+      attempts: nextAttempts,
+      hits: nextHits,
+      misses: nextMisses,
+      accuracyPercent: nextAccuracy,
+      bestBpm: nextBestBpm,
+      lastBpm: bpmValue,
+      mastered: isNowMastered,
+      ...(resolvedMasteredDate ? { masteredDate: resolvedMasteredDate } : {}),
+      lastPracticedDate: todayLocal,
+      metricsHistory: updatedExMetrics,
+    };
+
+    const nextExercisesMap: Record<string, GuitarTechniqueExerciseStats> = {
+      ...existingTp.exercises,
+      [params.exerciseId]: updatedExerciseStats,
+    };
+
+    // Avalia critério estrito de desbloqueio de nível no módulo:
+    // Só desbloqueia 'intermediario' após comprovar >= 2 tentativas com >= 75% de acerto (e >= 2 hits) no nível 'iniciante' do módulo.
+    // Só desbloqueia 'avancado' após o mesmo no nível 'intermediario'.
+    const prevModule: GuitarTechniqueModuleProgress = existingTp.modules[params.moduleId] || {
+      moduleId: params.moduleId,
+      unlockedLevel: 'iniciante',
+      completedLevels: [],
+      attempts: 0,
+      hits: 0,
+      misses: 0,
+      bestBpm: 0,
+    };
+
+    const moduleExercises = Object.values(nextExercisesMap).filter((e) => e.moduleId === params.moduleId);
+    const hasClearedLevel = (lvl: GuitarTechniqueLevel): boolean => {
+      const lvlEx = moduleExercises.filter((e) => e.level === lvl);
+      const lvlHits = lvlEx.reduce((acc, e) => acc + e.hits, 0);
+      const lvlAtt = lvlEx.reduce((acc, e) => acc + e.attempts, 0);
+      return lvlHits >= 2 && lvlAtt >= 2 && lvlHits / lvlAtt >= 0.75;
+    };
+
+    const completedLevelsSet = new Set<GuitarTechniqueLevel>(prevModule.completedLevels || []);
+    let unlockedLevel: GuitarTechniqueLevel = prevModule.unlockedLevel || 'iniciante';
+    if (hasClearedLevel('iniciante')) {
+      completedLevelsSet.add('iniciante');
+      if (unlockedLevel === 'iniciante') unlockedLevel = 'intermediario';
+    }
+    if (hasClearedLevel('intermediario')) {
+      completedLevelsSet.add('intermediario');
+      if (unlockedLevel === 'intermediario') unlockedLevel = 'avancado';
+    }
+    if (hasClearedLevel('avancado')) {
+      completedLevelsSet.add('avancado');
+    }
+
+    const updatedModule: GuitarTechniqueModuleProgress = {
+      moduleId: params.moduleId,
+      unlockedLevel,
+      completedLevels: Array.from(completedLevelsSet),
+      attempts: prevModule.attempts + 1,
+      hits: prevModule.hits + (params.isPassed ? 1 : 0),
+      misses: prevModule.misses + (params.isPassed ? 0 : 1),
+      bestBpm: params.isPassed ? Math.max(prevModule.bestBpm, bpmValue) : prevModule.bestBpm,
+    };
+
+    const summaryEntry: GuitarTechniqueSessionSummary = {
+      id: `gt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: todayLocal,
+      timestamp: new Date().toISOString(),
+      moduleId: params.moduleId,
+      exerciseId: params.exerciseId,
+      level: params.level,
+      bpm: bpmValue,
+      durationSeconds: Math.max(5, Math.round(params.durationSeconds || 20)),
+      overallScore: Math.round(params.overallScore),
+      isPassed: params.isPassed,
+      metrics: params.metrics,
+      ...(params.audioLatencyMs !== undefined ? { audioLatencyMs: params.audioLatencyMs } : {}),
+      ...(params.detectedNotesCount !== undefined ? { detectedNotesCount: params.detectedNotesCount } : {}),
+    };
+
+    const moduleDefaultSkill: Record<GuitarTechniqueModuleId, string> = {
+      picking: 'skill-alternate-picking',
+      legato: 'skill-expressive-solo',
+      bends_vibrato: 'skill-expressive-solo',
+      slides_articulation: 'skill-pentatonic-pos1',
+      speed_endurance: 'skill-metronome-44',
+      expressiveness: 'skill-solo-improvisation',
+    };
+
+    const hasRealAudioMetric = params.metrics.some((m) => m.measurementSource === 'audio_measured');
+    const targetSkillId = params.skillId || moduleDefaultSkill[params.moduleId] || 'skill-alternate-picking';
+    const resolvedErrorTag = !params.isPassed ? (params.errorTag || `technique-${params.moduleId}-${params.level}`) : undefined;
+    const updatedProfile = recordSkillEvidence(
+      current.pedagogicalProfile || createInitialPedagogicalProfile(),
+      targetSkillId,
+      {
+        source: hasRealAudioMetric ? 'guitar_coach_audio' : 'practice_session',
+        score: Math.round(params.overallScore),
+        accuracyPercent: nextAccuracy,
+        details: `Técnica (${params.moduleId}/${params.level}) em ${params.exerciseId} a ${bpmValue} BPM — score ${Math.round(params.overallScore)}% (${hasRealAudioMetric ? 'com áudio real' : 'avaliação orientada'}).`,
+        ...(resolvedErrorTag ? { errorTag: resolvedErrorTag } : {}),
+      }
+    );
+
+    const effectiveSeconds = Math.max(0, Math.round(params.durationSeconds || 0));
+    const updated: UserProgress = {
+      ...current,
+      todayStudyTimeSeconds: (current.todayStudyTimeSeconds || 0) + effectiveSeconds,
+      totalStudyTimeSeconds: (current.totalStudyTimeSeconds || 0) + effectiveSeconds,
+      practicedBpm: params.isPassed && bpmValue > current.practicedBpm ? bpmValue : current.practicedBpm,
+      lastStudyDate: todayLocal,
+      pedagogicalProfile: updatedProfile,
+      guitarTechniquePractice: {
+        modules: {
+          ...existingTp.modules,
+          [params.moduleId]: updatedModule,
+        },
+        exercises: nextExercisesMap,
+        globalMetrics: updatedGlobalMetrics,
+        recentSessions: [summaryEntry, ...(existingTp.recentSessions || [])].slice(0, 60),
+        totalDrillsCompleted: (existingTp.totalDrillsCompleted || 0) + (params.isPassed ? 1 : 0),
+        lastPracticedExerciseId: params.exerciseId,
+      },
+    };
+
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  recordEarTrainingAttempt(params: {
+    moduleId: EarTrainingModuleId;
+    exerciseId: string;
+    level: EarTrainingLevel;
+    indicatorId: EarTrainingIndicatorId;
+    spacedKey: string;
+    promptLabel: string;
+    selectedAnswer: string;
+    expectedAnswer: string;
+    isCorrect: boolean;
+    score: number;
+    measurementSource: EarEvaluationSource;
+    durationSeconds?: number;
+    skillId?: string;
+    errorTag?: string;
+  }): UserProgress {
+    const current = this.loadProgress();
+    const todayLocal = getLocalDateString();
+    const existingEp: EarTrainingProgress = current.earTrainingProgress || {
+      modules: {},
+      exercises: {},
+      indicators: {},
+      spacedQueue: {},
+      recentSessions: [],
+      totalChallengesCompleted: 0,
+    };
+
+    const prevEx: EarTrainingExerciseStats = existingEp.exercises[params.exerciseId] || {
+      exerciseId: params.exerciseId,
+      moduleId: params.moduleId,
+      level: params.level,
+      attempts: 0,
+      hits: 0,
+      misses: 0,
+      accuracyPercent: 0,
+      mastered: false,
+      lastPracticedDate: todayLocal,
+    };
+
+    const nextAttempts = prevEx.attempts + 1;
+    const nextHits = prevEx.hits + (params.isCorrect ? 1 : 0);
+    const nextMisses = prevEx.misses + (params.isCorrect ? 0 : 1);
+    const nextAccuracy = Math.round((nextHits / nextAttempts) * 100);
+    const isNowMastered =
+      prevEx.mastered || (params.isCorrect && nextHits >= 3 && nextAccuracy >= 75);
+    const resolvedMasteredDate = isNowMastered ? (prevEx.masteredDate || todayLocal) : undefined;
+
+    const updatedEx: EarTrainingExerciseStats = {
+      exerciseId: params.exerciseId,
+      moduleId: params.moduleId,
+      level: params.level,
+      attempts: nextAttempts,
+      hits: nextHits,
+      misses: nextMisses,
+      accuracyPercent: nextAccuracy,
+      mastered: isNowMastered,
+      ...(resolvedMasteredDate ? { masteredDate: resolvedMasteredDate } : {}),
+      lastPracticedDate: todayLocal,
+    };
+
+    const nextExercisesMap: Record<string, EarTrainingExerciseStats> = {
+      ...existingEp.exercises,
+      [params.exerciseId]: updatedEx,
+    };
+
+    // Gating estrito de nível por módulo: >= 3 acertos e >= 75% no nível atual
+    const prevMod: EarTrainingModuleProgress = existingEp.modules[params.moduleId] || {
+      moduleId: params.moduleId,
+      unlockedLevel: 'iniciante',
+      completedLevels: [],
+      attempts: 0,
+      hits: 0,
+      misses: 0,
+    };
+    const modExercises = Object.values(nextExercisesMap).filter((e) => e.moduleId === params.moduleId);
+    const hasClearedEarLevel = (lvl: EarTrainingLevel): boolean => {
+      const lvlEx = modExercises.filter((e) => e.level === lvl);
+      const lvlHits = lvlEx.reduce((acc, e) => acc + e.hits, 0);
+      const lvlAtt = lvlEx.reduce((acc, e) => acc + e.attempts, 0);
+      return lvlHits >= 3 && lvlAtt >= 3 && lvlHits / lvlAtt >= 0.75;
+    };
+
+    const completedSet = new Set<EarTrainingLevel>(prevMod.completedLevels || []);
+    let unlockedLevel: EarTrainingLevel = prevMod.unlockedLevel || 'iniciante';
+    if (hasClearedEarLevel('iniciante')) {
+      completedSet.add('iniciante');
+      if (unlockedLevel === 'iniciante') unlockedLevel = 'intermediario';
+    }
+    if (hasClearedEarLevel('intermediario')) {
+      completedSet.add('intermediario');
+      if (unlockedLevel === 'intermediario') unlockedLevel = 'avancado';
+    }
+    if (hasClearedEarLevel('avancado')) {
+      completedSet.add('avancado');
+    }
+
+    const updatedMod: EarTrainingModuleProgress = {
+      moduleId: params.moduleId,
+      unlockedLevel,
+      completedLevels: Array.from(completedSet),
+      attempts: prevMod.attempts + 1,
+      hits: prevMod.hits + (params.isCorrect ? 1 : 0),
+      misses: prevMod.misses + (params.isCorrect ? 0 : 1),
+    };
+
+    // Indicadores independentes separando resultados reais (audio_measured / ear_quiz_verified) de avaliações guiadas
+    const prevInd: EarTrainingIndicatorBucket = existingEp.indicators[params.indicatorId] || {
+      averageScore: 0,
+      lastScore: 0,
+      samplesCount: 0,
+      realMeasuredSamples: 0,
+      guidedSamples: 0,
+      lastSource: params.measurementSource,
+    };
+    const nextIndCount = prevInd.samplesCount + 1;
+    const clampedScore = Math.max(0, Math.min(100, Math.round(params.score)));
+    const nextIndAvg = Math.round(
+      (prevInd.averageScore * (nextIndCount - 1) + clampedScore) / nextIndCount
+    );
+    const isGuided = params.measurementSource === 'guided_evaluation';
+
+    const updatedIndicator: EarTrainingIndicatorBucket = {
+      averageScore: nextIndAvg,
+      lastScore: clampedScore,
+      samplesCount: nextIndCount,
+      realMeasuredSamples: prevInd.realMeasuredSamples + (isGuided ? 0 : 1),
+      guidedSamples: prevInd.guidedSamples + (isGuided ? 1 : 0),
+      lastSource: params.measurementSource,
+    };
+
+    // Fila de revisão espaçada (Leitner / SM-2 simplificada)
+    const updatedSpacedItem = computeNextSpacedItemState(
+      existingEp.spacedQueue[params.spacedKey],
+      {
+        itemKey: params.spacedKey,
+        moduleId: params.moduleId,
+        level: params.level,
+        label: params.promptLabel,
+        isCorrect: params.isCorrect,
+        todayIso: todayLocal,
+      }
+    );
+
+    const summaryEntry: EarTrainingSessionSummary = {
+      id: `ear-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: todayLocal,
+      timestamp: new Date().toISOString(),
+      moduleId: params.moduleId,
+      exerciseId: params.exerciseId,
+      level: params.level,
+      promptLabel: params.promptLabel,
+      selectedAnswer: params.selectedAnswer,
+      expectedAnswer: params.expectedAnswer,
+      isCorrect: params.isCorrect,
+      score: clampedScore,
+      measurementSource: params.measurementSource,
+      indicatorId: params.indicatorId,
+      durationSeconds: Math.max(3, Math.round(params.durationSeconds || 12)),
+    };
+
+    const moduleDefaultSkill: Record<EarTrainingModuleId, string> = {
+      note_recognition: 'skill-cipher-notes',
+      intervals: 'skill-ear-intervals',
+      chord_recognition: 'skill-triads-tetrads',
+      progressions: 'skill-harmonic-field',
+      transcription: 'skill-solo-improvisation',
+      rhythm: 'skill-metronome-44',
+    };
+    const targetSkillId = params.skillId || moduleDefaultSkill[params.moduleId] || 'skill-ear-intervals';
+    const resolvedErr = !params.isCorrect
+      ? (params.errorTag || `ear-${params.moduleId}-${params.level}`)
+      : undefined;
+
+    const updatedProfile = recordSkillEvidence(
+      current.pedagogicalProfile || createInitialPedagogicalProfile(),
+      targetSkillId,
+      {
+        source: params.measurementSource === 'audio_measured' ? 'guitar_coach_audio' : 'practice_session',
+        score: clampedScore,
+        accuracyPercent: nextAccuracy,
+        details: `Ouvido Musical (${params.moduleId}/${params.level}): ${params.expectedAnswer} — ${clampedScore}% (${params.measurementSource}).`,
+        ...(resolvedErr ? { errorTag: resolvedErr } : {}),
+      }
+    );
+
+    const effectiveSeconds = Math.max(0, Math.round(params.durationSeconds || 0));
+    const updated: UserProgress = {
+      ...current,
+      todayStudyTimeSeconds: (current.todayStudyTimeSeconds || 0) + effectiveSeconds,
+      totalStudyTimeSeconds: (current.totalStudyTimeSeconds || 0) + effectiveSeconds,
+      lastStudyDate: todayLocal,
+      pedagogicalProfile: updatedProfile,
+      earTrainingProgress: {
+        modules: {
+          ...existingEp.modules,
+          [params.moduleId]: updatedMod,
+        },
+        exercises: nextExercisesMap,
+        indicators: {
+          ...existingEp.indicators,
+          [params.indicatorId]: updatedIndicator,
+        },
+        spacedQueue: {
+          ...existingEp.spacedQueue,
+          [params.spacedKey]: updatedSpacedItem,
+        },
+        recentSessions: [summaryEntry, ...(existingEp.recentSessions || [])].slice(0, 80),
+        totalChallengesCompleted:
+          (existingEp.totalChallengesCompleted || 0) + (params.isCorrect ? 1 : 0),
+        lastPracticedModuleId: params.moduleId,
       },
     };
 
