@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { UserProgress, NavigationTab, PracticeSessionRecord, PracticeSessionStepRecord } from '../../types';
+import type { GuitarChordPosition } from '../../academia/biblioteca/instruments/guitarra/guitarTypes';
 import { CURRICULUM_LEVELS } from '../../data/curriculum';
 import { audioEngine } from '../../audio/audioEngine';
 import { storageService } from '../../services/storageService';
@@ -35,12 +36,25 @@ import {
 import { IllustrativeCard } from '../common/IllustrativeCard';
 import { SCREEN_ARTWORKS } from '../../data/visualGallery';
 
+const GuitarPracticeView = lazy(() =>
+  import('../../academia/biblioteca/components/GuitarPracticeView').then((mod) => ({
+    default: mod.GuitarPracticeView,
+  }))
+);
+
 interface PracticeRoutineViewProps {
   progress: UserProgress;
   onUpdateProgress: (updated: UserProgress) => void;
   onSelectLesson: (lessonId: string) => void;
   onNavigateTab: (tab: NavigationTab) => void;
   onOpenMetronomeAtBpm: (bpm: number) => void;
+  initialGuitarTarget?: {
+    position: GuitarChordPosition;
+    fromLibrary?: boolean;
+    nonce?: number;
+  } | null;
+  onConsultGuitarPositionInLibrary?: (position: GuitarChordPosition) => void;
+  onReturnToLibrary?: () => void;
 }
 
 export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
@@ -48,7 +62,23 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
   onUpdateProgress,
   onSelectLesson,
   onNavigateTab,
+  initialGuitarTarget = null,
+  onConsultGuitarPositionInLibrary,
+  onReturnToLibrary,
 }) => {
+  const [practiceSubMode, setPracticeSubMode] = useState<'daily' | 'guitar_chords'>(
+    initialGuitarTarget ? 'guitar_chords' : 'daily'
+  );
+
+  useEffect(() => {
+    if (initialGuitarTarget) {
+      audioEngine.stopMetronome();
+      setIsMetronomeActive(false);
+      setIsSessionRunning(false);
+      setPracticeSubMode('guitar_chords');
+    }
+  }, [initialGuitarTarget]);
+
   // Configuração inicial de duração (5, 10, 15 ou 30 min)
   const initialDuration = (
     [5, 10, 15, 30].includes(progress.studyPlan?.dailyRoutineMinutes as number)
@@ -385,6 +415,72 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
+      {/* Sub-mode switcher: Treino Diário Estruturado vs Prática de Acordes & Braço (Guitarra) */}
+      <div className="bg-white dark:bg-[#22141A] border border-[#D9D9D9] dark:border-[#422933] rounded-2xl p-2 shadow-xs flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            if (practiceSubMode !== 'daily') {
+              audioEngine.stopMetronome();
+              setPracticeSubMode('daily');
+            }
+          }}
+          className={`flex-1 min-w-[200px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+            practiceSubMode === 'daily'
+              ? 'bg-[#7B1E2B] text-white shadow-xs'
+              : 'text-[#4D4D54] hover:text-[#25252A] hover:bg-[#F8F7F4]'
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          <span>Treino Diário Estruturado</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (practiceSubMode !== 'guitar_chords') {
+              audioEngine.stopMetronome();
+              setIsMetronomeActive(false);
+              setIsSessionRunning(false);
+              setPracticeSubMode('guitar_chords');
+            }
+          }}
+          className={`flex-1 min-w-[220px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+            practiceSubMode === 'guitar_chords'
+              ? 'bg-[#7B1E2B] text-white shadow-xs'
+              : 'text-[#4D4D54] hover:text-[#25252A] hover:bg-[#F8F7F4]'
+          }`}
+        >
+          <Guitar className="w-4 h-4" />
+          <span>Prática de Acordes & Braço (Guitarra)</span>
+        </button>
+      </div>
+
+      {practiceSubMode === 'guitar_chords' ? (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#D9D9D9] rounded-2xl p-8 text-center text-sm font-semibold text-[#666672]">
+              Carregando laboratório de prática de guitarra...
+            </div>
+          }
+        >
+          <GuitarPracticeView
+            progress={progress}
+            onUpdateProgress={onUpdateProgress}
+            initialPosition={initialGuitarTarget?.position || null}
+            hasLibraryOrigin={Boolean(initialGuitarTarget?.fromLibrary)}
+            onConsultInLibrary={(pos) => {
+              if (onConsultGuitarPositionInLibrary) {
+                onConsultGuitarPositionInLibrary(pos);
+              } else {
+                onNavigateTab('chords');
+              }
+            }}
+            onReturnToLibrary={onReturnToLibrary}
+          />
+        </Suspense>
+      ) : (
+        <>
       {/* Toast Feedback */}
       {feedbackToast && (
         <div className="fixed top-20 right-6 z-50 bg-[#25252A] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg border border-white/10 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
@@ -946,6 +1042,8 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

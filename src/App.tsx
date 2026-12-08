@@ -64,6 +64,8 @@ import {
 import { StudentRegistrationModal } from './components/auth/StudentRegistrationModal';
 import { isProfileComplete } from './types';
 import type { CourseAccessGrant, StudentAcademicPlacement } from './types/accessControl';
+import type { GuitarChordPosition } from './academia/biblioteca/instruments/guitarra/guitarTypes';
+import type { GuitarLibraryTarget } from './academia/biblioteca/components/GuitarLibraryView';
 
 function MainAppContent() {
   const { user, loading, isRoleChecking, isAdmin, isTeacher, adminPreviewMode, showLegacyModal, studentProfile, refreshUserProfile } = useAuth();
@@ -82,6 +84,12 @@ function MainAppContent() {
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchTargetChord, setSearchTargetChord] = useState<{ symbol: string; id?: string } | null>(null);
+  const [guitarPracticeTarget, setGuitarPracticeTarget] = useState<{
+    position: GuitarChordPosition;
+    fromLibrary?: boolean;
+    nonce: number;
+  } | null>(null);
+  const [guitarLibraryTarget, setGuitarLibraryTarget] = useState<GuitarLibraryTarget | null>(null);
   const [searchTargetTheoryKey, setSearchTargetTheoryKey] = useState<string | null>(null);
   const [focusSearchTrigger, setFocusSearchTrigger] = useState(0);
   const [showCourseSelectionModal, setShowCourseSelectionModal] = useState(false);
@@ -369,6 +377,35 @@ function MainAppContent() {
   const handleSelectChordFromSearch = (symbol: string, chordId?: string) => {
     setSearchTargetChord({ symbol, id: chordId });
     navigateToTab('chords', null);
+  };
+
+  const handlePracticeGuitarPosition = (position: GuitarChordPosition) => {
+    setGuitarPracticeTarget({
+      position,
+      fromLibrary: true,
+      nonce: Date.now(),
+    });
+    navigateToTab('practice-routine', null, true);
+  };
+
+  const handleConsultGuitarChordInLibrary = (position: GuitarChordPosition) => {
+    setGuitarLibraryTarget({
+      root: position.root,
+      familyId: position.familyId,
+      positionId: position.id,
+      tuningId: position.tuningId,
+      fromPractice: true,
+      nonce: Date.now(),
+    });
+    navigateToTab('chords', null, true);
+  };
+
+  const handleReturnFromLibraryToPractice = () => {
+    navigateToTab('practice-routine', null, true);
+  };
+
+  const handleReturnFromPracticeToLibrary = () => {
+    navigateToTab('chords', null, true);
   };
 
   const handleSelectTheoryTopicFromSearch = (_topic: string, key?: string) => {
@@ -679,6 +716,12 @@ function MainAppContent() {
                   onToggleFavorite={handleToggleFavoriteChord}
                   initialSearchTerm={searchTargetChord?.symbol}
                   initialChordId={searchTargetChord?.id}
+                  initialMode={guitarLibraryTarget ? 'multinstrument' : undefined}
+                  initialInstrument={guitarLibraryTarget ? 'guitarra' : undefined}
+                  initialGuitarTarget={guitarLibraryTarget}
+                  onPracticeGuitarPosition={handlePracticeGuitarPosition}
+                  onReturnToPractice={handleReturnFromLibraryToPractice}
+                  showReturnToPractice={Boolean(guitarLibraryTarget?.fromPractice)}
                 />
               )}
 
@@ -749,6 +792,9 @@ function MainAppContent() {
                 onSelectLesson={handleSelectLesson}
                 onNavigateTab={(tab) => navigateToTab(tab, null)}
                 onOpenMetronomeAtBpm={handleOpenMetronomeAtBpm}
+                initialGuitarTarget={guitarPracticeTarget}
+                onConsultGuitarPositionInLibrary={handleConsultGuitarChordInLibrary}
+                onReturnToLibrary={handleReturnFromPracticeToLibrary}
               />
             </div>
 

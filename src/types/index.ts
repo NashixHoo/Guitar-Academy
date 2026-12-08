@@ -308,6 +308,49 @@ export interface ManualPracticeLogEntry {
   timestamp: string | number; // ISO ou ms
 }
 
+export type GuitarChordPracticeModeId =
+  | 'chord_formation'
+  | 'chord_transitions'
+  | 'neck_mastery'
+  | 'memorization'
+  | 'rhythm_practice';
+
+export interface GuitarChordPositionStats {
+  positionId: string;
+  chordKey: string; // ex: `${root}:${familyId}`
+  symbol: string;
+  attempts: number;
+  correct: number;
+  accuracyPercent: number;
+  bestBpm: number;
+  lastPracticedDate: string; // YYYY-MM-DD
+  nextReviewDate: string; // YYYY-MM-DD
+  modesCompleted: GuitarChordPracticeModeId[];
+  mastered: boolean;
+  masteredDate?: string;
+}
+
+export interface GuitarChordPracticeSessionSummary {
+  id: string;
+  date: string;
+  timestamp: string;
+  mode: GuitarChordPracticeModeId;
+  positionId: string;
+  symbol: string;
+  attempts: number;
+  correct: number;
+  accuracyPercent: number;
+  bpm: number;
+  durationSeconds: number;
+}
+
+export interface GuitarChordPracticeProgress {
+  positions: Record<string, GuitarChordPositionStats>;
+  recentSessions: GuitarChordPracticeSessionSummary[];
+  totalDrillsCompleted: number;
+  lastPracticedPositionId?: string;
+}
+
 export interface UserProgress {
   currentLessonId: string;
   completedLessons: string[];
@@ -329,6 +372,7 @@ export interface UserProgress {
   pedagogicalProfile?: PedagogicalProfile;
   practiceSessions?: PracticeSessionRecord[];
   manualPracticeLogs?: ManualPracticeLogEntry[];
+  guitarChordPractice?: GuitarChordPracticeProgress;
   lastAccessedCourseId?: 'violao' | 'guitarra' | 'canonical' | 'solo' | 'baixo' | 'teclado' | 'bateria';
   courseLastLesson?: Record<string, string>;
   primaryCourseId?: 'violao' | 'guitarra' | 'canonical' | 'solo' | 'baixo' | 'teclado' | 'bateria';

@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { InstrumentId, OFFICIAL_INSTRUMENTS_META } from '../types/instrumentTypes';
+import { GuitarChordPosition } from '../instruments/guitarra/guitarTypes';
+import type { GuitarLibraryTarget } from './GuitarLibraryView';
 import { InstrumentLibrarySelector } from './InstrumentLibrarySelector';
 import { ChordSearch } from './ChordSearch';
 import { ChordDiagram } from './ChordDiagram';
@@ -7,20 +9,43 @@ import { KeyboardDiagram } from './KeyboardDiagram';
 import { RhythmDiagram } from './RhythmDiagram';
 
 import { VIOLAO_CHORDS_LIBRARY } from '../instruments/violao/violaoLibrary';
-import { GUITAR_CHORDS_LIBRARY } from '../instruments/guitarra/guitarLibrary';
 import { BASS_CHORDS_LIBRARY } from '../instruments/baixo/bassLibrary';
 import { KEYBOARD_CHORDS_LIBRARY } from '../instruments/teclado/keyboardLibrary';
 import { DRUMS_RHYTHMS_LIBRARY } from '../instruments/bateria/drumsLibrary';
 import { Sparkles, BookOpen } from 'lucide-react';
 
+const GuitarLibraryView = lazy(() =>
+  import('./GuitarLibraryView').then((mod) => ({ default: mod.GuitarLibraryView }))
+);
+
 interface MusicalLibraryProps {
   initialInstrument?: InstrumentId;
+  initialGuitarTarget?: GuitarLibraryTarget | null;
+  onPracticeGuitarPosition?: (position: GuitarChordPosition) => void;
+  onReturnToPractice?: () => void;
+  showReturnToPractice?: boolean;
 }
 
-export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({ initialInstrument = 'violao' }) => {
-  const [selectedInstrument, setSelectedInstrument] = useState<InstrumentId>(initialInstrument);
+export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({
+  initialInstrument = 'violao',
+  initialGuitarTarget = null,
+  onPracticeGuitarPosition,
+  onReturnToPractice,
+  showReturnToPractice = false,
+}) => {
+  const [selectedInstrument, setSelectedInstrument] = useState<InstrumentId>(
+    initialGuitarTarget ? 'guitarra' : initialInstrument
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('todos');
+
+  useEffect(() => {
+    if (initialGuitarTarget) {
+      setSelectedInstrument('guitarra');
+    } else if (initialInstrument) {
+      setSelectedInstrument(initialInstrument);
+    }
+  }, [initialInstrument, initialGuitarTarget]);
 
   const categories = [
     { id: 'todos', label: 'Todos os Itens' },
@@ -32,10 +57,9 @@ export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({ initialInstrumen
     { id: 'extensoes', label: 'Extensões & Drop 2' },
   ];
 
-  // Filter items based on selected instrument
+  // Filter items based on selected instrument (non-guitar instruments)
   let itemsToDisplay: any[] = [];
   if (selectedInstrument === 'violao') itemsToDisplay = VIOLAO_CHORDS_LIBRARY;
-  else if (selectedInstrument === 'guitarra') itemsToDisplay = GUITAR_CHORDS_LIBRARY;
   else if (selectedInstrument === 'baixo') itemsToDisplay = BASS_CHORDS_LIBRARY;
   else if (selectedInstrument === 'teclado') itemsToDisplay = KEYBOARD_CHORDS_LIBRARY;
   else if (selectedInstrument === 'bateria') itemsToDisplay = DRUMS_RHYTHMS_LIBRARY;
@@ -89,66 +113,85 @@ export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({ initialInstrumen
         </div>
       </div>
 
-      {/* Search & Filters */}
-      <div className="bg-white border border-[#D9D9D9] rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-black text-[#25252A]">
-              Acervo de {meta.namePlural}
-            </h3>
-            <p className="text-xs text-[#666672] font-medium">{meta.description}</p>
-          </div>
-          <span className="text-xs font-mono-code font-bold px-3 py-1.5 rounded-xl bg-[#F8F7F4] text-[#7B1E2B] border border-[#D9D9D9] w-fit">
-            {filteredItems.length} itens encontrados
-          </span>
-        </div>
-
-        {selectedInstrument !== 'bateria' && selectedInstrument !== 'teclado' && (
-          <ChordSearch
-            searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
-            selectedCategory={selectedCategory}
-            onCategoryChange={setSelectedCategory}
-            categories={categories}
+      {selectedInstrument === 'guitarra' ? (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#D9D9D9] rounded-2xl p-8 text-center text-sm font-semibold text-[#666672]">
+              Carregando motor harmônico de guitarra (0–17 casas)...
+            </div>
+          }
+        >
+          <GuitarLibraryView
+            initialTarget={initialGuitarTarget}
+            onPracticePosition={onPracticeGuitarPosition}
+            onReturnToPractice={onReturnToPractice}
+            showReturnToPractice={showReturnToPractice}
           />
-        )}
-      </div>
-
-      {/* Grid of Items */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {filteredItems.map((item, idx) => {
-          if (selectedInstrument === 'teclado') {
-            return (
-              <div key={`kb-${item.id}-${idx}`} className="space-y-4">
-                {item.inversions.map((inv: any, iIdx: number) => (
-                  <div key={`inv-${iIdx}`} className="space-y-2">
-                    <KeyboardDiagram
-                      notes={inv.notes}
-                      bassNote={inv.bassNote}
-                      inversionName={`${item.symbol} - ${inv.name}`}
-                    />
-                    <p className="text-xs text-[#666672] font-medium px-2">{inv.description}</p>
-                  </div>
-                ))}
+        </Suspense>
+      ) : (
+        <>
+          {/* Search & Filters */}
+          <div className="bg-white border border-[#D9D9D9] rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-[#25252A]">
+                  Acervo de {meta.namePlural}
+                </h3>
+                <p className="text-xs text-[#666672] font-medium">{meta.description}</p>
               </div>
-            );
-          }
+              <span className="text-xs font-mono-code font-bold px-3 py-1.5 rounded-xl bg-[#F8F7F4] text-[#7B1E2B] border border-[#D9D9D9] w-fit">
+                {filteredItems.length} itens encontrados
+              </span>
+            </div>
 
-          if (selectedInstrument === 'bateria') {
-            return <RhythmDiagram key={`drum-${item.id}-${idx}`} rhythm={item} />;
-          }
-
-          return <ChordDiagram key={`chord-${item.id}-${idx}`} chord={item} size="md" />;
-        })}
-
-        {filteredItems.length === 0 && (
-          <div className="col-span-full py-12 text-center bg-white border border-[#D9D9D9] rounded-3xl space-y-2">
-            <Sparkles className="w-8 h-8 text-[#666672] mx-auto opacity-50" />
-            <h4 className="text-base font-bold text-[#25252A]">Nenhum item encontrado</h4>
-            <p className="text-xs text-[#666672]">Tente ajustar sua pesquisa ou categoria selecionada.</p>
+            {selectedInstrument !== 'bateria' && selectedInstrument !== 'teclado' && (
+              <ChordSearch
+                searchTerm={searchTerm}
+                onSearchChange={setSearchTerm}
+                selectedCategory={selectedCategory}
+                onCategoryChange={setSelectedCategory}
+                categories={categories}
+              />
+            )}
           </div>
-        )}
-      </div>
+
+          {/* Grid of Items */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {filteredItems.map((item, idx) => {
+              if (selectedInstrument === 'teclado') {
+                return (
+                  <div key={`kb-${item.id}-${idx}`} className="space-y-4">
+                    {item.inversions.map((inv: any, iIdx: number) => (
+                      <div key={`inv-${iIdx}`} className="space-y-2">
+                        <KeyboardDiagram
+                          notes={inv.notes}
+                          bassNote={inv.bassNote}
+                          inversionName={`${item.symbol} - ${inv.name}`}
+                        />
+                        <p className="text-xs text-[#666672] font-medium px-2">{inv.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                );
+              }
+
+              if (selectedInstrument === 'bateria') {
+                return <RhythmDiagram key={`drum-${item.id}-${idx}`} rhythm={item} />;
+              }
+
+              return <ChordDiagram key={`chord-${item.id}-${idx}`} chord={item} size="md" />;
+            })}
+
+            {filteredItems.length === 0 && (
+              <div className="col-span-full py-12 text-center bg-white border border-[#D9D9D9] rounded-3xl space-y-2">
+                <Sparkles className="w-8 h-8 text-[#666672] mx-auto opacity-50" />
+                <h4 className="text-base font-bold text-[#25252A]">Nenhum item encontrado</h4>
+                <p className="text-xs text-[#666672]">Tente ajustar sua pesquisa ou categoria selecionada.</p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 };

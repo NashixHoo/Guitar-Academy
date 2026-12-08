@@ -1,113 +1,168 @@
 import { ChordShapeData } from '../../types/chordTypes';
+import {
+  GuitarCagedForm,
+  GuitarChordCategoryGroup,
+  GuitarChordFamilyId,
+  GuitarChordPosition,
+  GuitarDifficulty,
+  GuitarNeckRegion,
+  GuitarStringGroup,
+  GuitarTuningId,
+  GuitarVoicingType,
+} from './guitarTypes';
+import {
+  buildFullGuitarCatalog,
+  GUITAR_CHORD_FORMULAS,
+  GUITAR_FAMILY_LIST,
+  GUITAR_TUNINGS,
+  normalizeGuitarNoteInput,
+  TWELVE_GUITAR_ROOTS,
+} from './guitarChordEngine';
 
-export const GUITAR_CHORDS_LIBRARY: ChordShapeData[] = [
-  {
-    id: 'e5-power-chord',
-    symbol: 'E5',
-    namePt: 'Mi Power Chord',
-    root: 'E',
-    quality: 'power',
-    category: 'power',
-    formula: ['R', '5'],
-    frets: [0, 2, 2, -1, -1, -1],
-    fingers: [0, 1, 2, 0, 0, 0],
-    notes: ['E', 'B'],
-    notesPt: ['Mi', 'Sol'],
-    description: 'Power chord fundamental na 6ª corda solta.',
-    tips: 'Ideal para riffs de rock e metal com distorção.'
-  },
-  {
-    id: 'a5-power-chord',
-    symbol: 'A5',
-    namePt: 'Lá Power Chord',
-    root: 'A',
-    quality: 'power',
-    category: 'power',
-    formula: ['R', '5'],
-    frets: [-1, 0, 2, 2, -1, -1],
-    fingers: [0, 0, 1, 2, 0, 0],
-    notes: ['A', 'E'],
-    notesPt: ['Lá', 'Mi'],
-    description: 'Power chord na 5ª corda solta.',
-    tips: 'Abafe a 6ª corda encostando levemente o polegar.'
-  },
-  {
-    id: 'c5-power-chord-movel',
-    symbol: 'C5',
-    namePt: 'Dó Power Chord Móvel',
-    root: 'C',
-    quality: 'power',
-    category: 'power',
-    formula: ['R', '5', '8'],
-    frets: [-1, 3, 5, 5, -1, -1],
-    fingers: [0, 1, 3, 4, 0, 0],
-    baseFret: 3,
-    notes: ['C', 'G', 'C'],
-    notesPt: ['Dó', 'Sol', 'Dó'],
-    description: 'Power chord de três notas na 5ª corda (com oitava dobrada).',
-    tips: 'Shape móvel que pode ser transposto para qualquer casa.'
-  },
-  {
-    id: 'd5-power-chord',
-    symbol: 'D5',
-    namePt: 'Ré Power Chord',
-    root: 'D',
-    quality: 'power',
-    category: 'power',
-    formula: ['R', '5'],
-    frets: [-1, -1, 0, 2, 3, -1],
-    fingers: [0, 0, 0, 1, 3, 0],
-    notes: ['D', 'A'],
-    notesPt: ['Ré', 'Lá'],
-    description: 'Power chord na 4ª corda solta.',
-    tips: 'Ataque preciso com palhetada para baixo.'
-  },
-  {
-    id: 'g5-power-chord',
-    symbol: 'G5',
-    namePt: 'Sol Power Chord',
-    root: 'G',
-    quality: 'power',
-    category: 'power',
-    formula: ['R', '5'],
-    frets: [3, 5, 5, -1, -1, -1],
-    fingers: [1, 3, 4, 0, 0, 0],
-    baseFret: 3,
-    notes: ['G', 'D'],
-    notesPt: ['Sol', 'Ré'],
-    description: 'Power chord na 6ª corda na 3ª casa.',
-    tips: 'Formato padrão para rock pesado.'
-  },
-  {
-    id: 'g-triad-high',
-    symbol: 'G (Tríade Aguda)',
-    namePt: 'Sol Maior (Cordas Agudas)',
-    root: 'G',
-    quality: 'maior',
-    category: 'maior',
-    formula: ['3', '5', 'R'],
-    frets: [-1, -1, -1, 5, 4, 3],
-    fingers: [0, 0, 0, 3, 2, 1],
-    baseFret: 3,
-    notes: ['B', 'D', 'G'],
-    notesPt: ['Si', 'Ré', 'Sol'],
-    description: 'Tríade em inversão nas cordas 3ª, 2ª e 1ª.',
-    tips: 'Excelente para solos melódicos e bases limpas no funk/pop.'
-  },
-  {
-    id: 'c-maj7-drop2',
-    symbol: 'Cmaj7 (Drop 2)',
-    namePt: 'Dó com Sétima Maior (Drop 2)',
-    root: 'C',
-    quality: 'maj7',
-    category: 'extensoes',
-    formula: ['3', '5', '7', 'R'],
-    frets: [-1, 3, 2, 4, 5, -1],
-    fingers: [0, 2, 1, 3, 4, 0],
-    baseFret: 2,
-    notes: ['E', 'G', 'B', 'C'],
-    notesPt: ['Mi', 'Sol', 'Si', 'Dó'],
-    description: 'Voicing profissional Drop 2 nas cordas centrais.',
-    tips: 'Essencial para jazz e bossa nova na guitarra elétrica.'
+const catalogCache: Partial<Record<GuitarTuningId, GuitarChordPosition[]>> = {};
+
+export function getGuitarCatalog(tuningId: GuitarTuningId = 'standard'): GuitarChordPosition[] {
+  if (!catalogCache[tuningId]) {
+    catalogCache[tuningId] = buildFullGuitarCatalog(tuningId);
   }
+  return catalogCache[tuningId]!;
+}
+
+export const GUITAR_CHORD_CATALOG: GuitarChordPosition[] = getGuitarCatalog('standard');
+
+export interface GuitarChordSearchFilters {
+  query?: string;
+  root?: string | 'todos';
+  familyId?: GuitarChordFamilyId | 'todas';
+  categoryGroup?: GuitarChordCategoryGroup | 'todas';
+  region?: GuitarNeckRegion | 'todas';
+  cagedForm?: GuitarCagedForm | 'todas';
+  voicingType?: GuitarVoicingType | 'todos';
+  stringGroup?: GuitarStringGroup | 'todos';
+  difficulty?: GuitarDifficulty | 'todas';
+  tuningId?: GuitarTuningId;
+}
+
+export function searchGuitarChords(filters: GuitarChordSearchFilters = {}): GuitarChordPosition[] {
+  const {
+    query = '',
+    root = 'todos',
+    familyId = 'todas',
+    categoryGroup = 'todas',
+    region = 'todas',
+    cagedForm = 'todas',
+    voicingType = 'todos',
+    stringGroup = 'todos',
+    difficulty = 'todas',
+    tuningId = 'standard',
+  } = filters;
+
+  const catalog = getGuitarCatalog(tuningId);
+  const q = query.trim().toLowerCase();
+  const normalizedRootFilter = root !== 'todos' ? normalizeGuitarNoteInput(root) : null;
+
+  return catalog.filter((pos) => {
+    if (normalizedRootFilter) {
+      const matchesRoot =
+        pos.root === normalizedRootFilter ||
+        pos.rootEnharmonic === normalizedRootFilter ||
+        normalizeGuitarNoteInput(pos.root) === normalizedRootFilter;
+      if (!matchesRoot) return false;
+    }
+
+    if (familyId !== 'todas' && pos.familyId !== familyId) return false;
+    if (categoryGroup !== 'todas' && pos.categoryGroup !== categoryGroup) return false;
+    if (region !== 'todas' && pos.region !== region) return false;
+    if (cagedForm !== 'todas' && pos.cagedForm !== cagedForm) return false;
+    if (voicingType !== 'todos' && pos.voicingType !== voicingType) return false;
+    if (stringGroup !== 'todos' && pos.stringGroup !== stringGroup) return false;
+    if (difficulty !== 'todas' && pos.difficulty !== difficulty) return false;
+
+    if (q.length > 0) {
+      const haystack = [
+        pos.symbol,
+        pos.namePt,
+        pos.root,
+        pos.rootEnharmonic || '',
+        pos.familyId,
+        pos.inversion,
+        pos.voicingType,
+        pos.cagedForm ? `forma ${pos.cagedForm}` : '',
+        pos.notes.join(' '),
+        pos.notesPt.join(' '),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+
+    return true;
+  });
+}
+
+export function getPositionsForGuitarChord(
+  root: string,
+  familyId: GuitarChordFamilyId,
+  tuningId: GuitarTuningId = 'standard'
+): GuitarChordPosition[] {
+  return searchGuitarChords({ root, familyId, tuningId });
+}
+
+export const GUITAR_CATEGORY_GROUPS: Array<{ id: GuitarChordCategoryGroup | 'todas'; label: string }> = [
+  { id: 'todas', label: 'Todas as Categorias' },
+  { id: 'triades', label: 'Tríades' },
+  { id: 'power', label: 'Power Chords' },
+  { id: 'suspensos', label: 'Suspensos (sus)' },
+  { id: 'sextas', label: 'Sextas (6 / m6)' },
+  { id: 'setimas', label: 'Sétimas (7 / maj7 / m7)' },
+  { id: 'nonas', label: 'Nonas (add9 / 9)' },
+  { id: 'extensoes', label: 'Extensões (11 / 13)' },
+  { id: 'alterados', label: 'Alterados & Jazz' },
 ];
+
+export {
+  GUITAR_CHORD_FORMULAS,
+  GUITAR_FAMILY_LIST,
+  GUITAR_TUNINGS,
+  TWELVE_GUITAR_ROOTS,
+};
+
+// Compatibilidade retroativa com componentes legados que importam GUITAR_CHORDS_LIBRARY
+function mapCategoryToLegacy(cat: GuitarChordCategoryGroup, familyId: GuitarChordFamilyId): ChordShapeData['category'] {
+  if (cat === 'power') return 'power';
+  if (familyId === 'minor' || familyId === 'm6' || familyId === 'm7' || familyId === 'm9') return 'menor';
+  if (cat === 'setimas') return 'setima';
+  if (cat === 'nonas' || cat === 'extensoes' || cat === 'alterados') return 'extensoes';
+  return 'maior';
+}
+
+export const GUITAR_CHORDS_LIBRARY: ChordShapeData[] = (() => {
+  const picks: GuitarChordPosition[] = [];
+  const seenSymbols = new Set<string>();
+  const preferred = GUITAR_CHORD_CATALOG.filter(
+    (c) => c.voicingType === 'open' || c.voicingType === 'power' || c.voicingType === 'drop2' || c.voicingType === 'barre'
+  );
+  for (const item of preferred) {
+    if (!seenSymbols.has(item.symbol) && picks.length < 48) {
+      seenSymbols.add(item.symbol);
+      picks.push(item);
+    }
+  }
+  return picks.map((p) => ({
+    id: p.id,
+    symbol: p.symbol,
+    namePt: p.namePt,
+    root: p.root,
+    quality: p.familyId,
+    category: mapCategoryToLegacy(p.categoryGroup, p.familyId),
+    formula: p.formulaLabels,
+    frets: [...p.frets],
+    fingers: [...p.fingers],
+    baseFret: p.baseFret,
+    barre: p.barre,
+    notes: p.notes,
+    notesPt: p.notesPt,
+    description: p.harmonicExplanation,
+    tips: p.tips,
+  }));
+})();

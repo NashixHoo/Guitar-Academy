@@ -10,12 +10,21 @@ import { Search, BookOpen, Star, Sparkles, Layers, CheckCircle2, AlertCircle, Vo
 import { IllustrativeCard } from '../common/IllustrativeCard';
 import { SCREEN_ARTWORKS } from '../../data/visualGallery';
 import { MusicalLibrary } from '../../academia/biblioteca/components/MusicalLibrary';
+import type { InstrumentId } from '../../academia/biblioteca/types/instrumentTypes';
+import type { GuitarChordPosition } from '../../academia/biblioteca/instruments/guitarra/guitarTypes';
+import type { GuitarLibraryTarget } from '../../academia/biblioteca/components/GuitarLibraryView';
 
 interface ChordDictionaryViewProps {
   favoriteChords: string[];
   onToggleFavorite: (chordId: string) => void;
   initialSearchTerm?: string;
   initialChordId?: string;
+  initialMode?: 'dictionary' | 'multinstrument';
+  initialInstrument?: InstrumentId;
+  initialGuitarTarget?: GuitarLibraryTarget | null;
+  onPracticeGuitarPosition?: (position: GuitarChordPosition) => void;
+  onReturnToPractice?: () => void;
+  showReturnToPractice?: boolean;
 }
 
 export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
@@ -23,8 +32,16 @@ export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
   onToggleFavorite,
   initialSearchTerm,
   initialChordId,
+  initialMode,
+  initialInstrument,
+  initialGuitarTarget,
+  onPracticeGuitarPosition,
+  onReturnToPractice,
+  showReturnToPractice = false,
 }) => {
-  const [activeTabMode, setActiveTabMode] = useState<'dictionary' | 'reverse' | 'caged' | 'validator' | 'lab' | 'sonorities' | 'multinstrument'>('dictionary');
+  const [activeTabMode, setActiveTabMode] = useState<'dictionary' | 'reverse' | 'caged' | 'validator' | 'lab' | 'sonorities' | 'multinstrument'>(
+    initialGuitarTarget ? 'multinstrument' : initialMode || 'dictionary'
+  );
   const [searchTerm, setSearchTerm] = useState(initialSearchTerm || '');
   const [selectedRoot, setSelectedRoot] = useState<NoteCipher | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<ChordType | 'ALL'>('ALL');
@@ -72,6 +89,14 @@ export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
       setSelectedCategory('ALL');
     }
   }, [initialSearchTerm]);
+
+  useEffect(() => {
+    if (initialGuitarTarget) {
+      setActiveTabMode('multinstrument');
+    } else if (initialMode === 'multinstrument') {
+      setActiveTabMode('multinstrument');
+    }
+  }, [initialGuitarTarget, initialMode]);
 
   const filteredChords = useMemo(() => {
     return CHORD_DATABASE.filter((chord) => {
@@ -432,7 +457,15 @@ export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
         </div>
       </div>
 
-      {activeTabMode === 'multinstrument' && <MusicalLibrary />}
+      {activeTabMode === 'multinstrument' && (
+        <MusicalLibrary
+          initialInstrument={initialInstrument}
+          initialGuitarTarget={initialGuitarTarget}
+          onPracticeGuitarPosition={onPracticeGuitarPosition}
+          onReturnToPractice={onReturnToPractice}
+          showReturnToPractice={showReturnToPractice}
+        />
+      )}
 
       <IllustrativeCard artwork={SCREEN_ARTWORKS.chords} variant="strip" />
 

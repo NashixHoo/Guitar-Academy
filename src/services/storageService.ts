@@ -1,9 +1,19 @@
-import { UserProgress, MetronomeConfig, PracticeSessionRecord, ManualPracticeLogEntry } from '../types';
+import {
+  UserProgress,
+  MetronomeConfig,
+  PracticeSessionRecord,
+  ManualPracticeLogEntry,
+  GuitarChordPracticeModeId,
+  GuitarChordPracticeProgress,
+  GuitarChordPositionStats,
+  GuitarChordPracticeSessionSummary,
+} from '../types';
 import {
   createInitialPedagogicalProfile,
   migrateLegacyProgressToPedagogical,
   recordSkillEvidence,
   LESSON_TO_SKILL_MAP,
+  addDays,
 } from '../pedagogy/adaptiveEngine';
 import {
   OfficialCourseId,
@@ -106,6 +116,50 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
   (local.manualPracticeLogs || []).forEach((m) => manualMap.set(m.id, m));
   const manualPracticeLogs = Array.from(manualMap.values()).slice(0, 100);
 
+  // 8b. Estatísticas de prática de acordes e braço da guitarra (não-destrutivo)
+  const localGp = local.guitarChordPractice;
+  const cloudGp = cloud.guitarChordPractice;
+  let guitarChordPractice: GuitarChordPracticeProgress | undefined = undefined;
+  if (localGp || cloudGp) {
+    const mergedPositions: Record<string, GuitarChordPositionStats> = {
+      ...(cloudGp?.positions || {}),
+    };
+    for (const [posId, lStats] of Object.entries(localGp?.positions || {})) {
+      const cStats = mergedPositions[posId];
+      if (!cStats) {
+        mergedPositions[posId] = lStats;
+      } else {
+        const attempts = Math.max(cStats.attempts || 0, lStats.attempts || 0);
+        const correct = Math.max(cStats.correct || 0, lStats.correct || 0);
+        const accuracyPercent = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+        const modesCompleted = Array.from(
+          new Set<GuitarChordPracticeModeId>([...(cStats.modesCompleted || []), ...(lStats.modesCompleted || [])])
+        );
+        const mastered = Boolean(cStats.mastered || lStats.mastered);
+        mergedPositions[posId] = {
+          ...cStats,
+          ...lStats,
+          attempts,
+          correct,
+          accuracyPercent,
+          bestBpm: Math.max(cStats.bestBpm || 0, lStats.bestBpm || 0),
+          modesCompleted,
+          mastered,
+          masteredDate: lStats.masteredDate || cStats.masteredDate,
+        };
+      }
+    }
+    const gpSessionMap = new Map<string, GuitarChordPracticeSessionSummary>();
+    (cloudGp?.recentSessions || []).forEach((s) => gpSessionMap.set(s.id, s));
+    (localGp?.recentSessions || []).forEach((s) => gpSessionMap.set(s.id, s));
+    guitarChordPractice = {
+      positions: mergedPositions,
+      recentSessions: Array.from(gpSessionMap.values()).slice(0, 60),
+      totalDrillsCompleted: Math.max(localGp?.totalDrillsCompleted || 0, cloudGp?.totalDrillsCompleted || 0),
+      lastPracticedPositionId: localGp?.lastPracticedPositionId || cloudGp?.lastPracticedPositionId,
+    };
+  }
+
   // 9. Perfil pedagógico adaptativo e matrícula de curso principal
   const primaryCourseId = local.primaryCourseId || cloud.primaryCourseId || getPrimaryCourseId(local);
   const unlockedElectives = Boolean(
@@ -128,6 +182,7 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
     achievements,
     practiceSessions,
     manualPracticeLogs,
+    guitarChordPractice,
     lastStudyDate: getLocalDateString(),
   };
 
@@ -215,6 +270,11 @@ export const INITIAL_PROGRESS: UserProgress = {
   achievements: ['welcome-pioneer'],
   pedagogicalProfile: createInitialPedagogicalProfile(),
   manualPracticeLogs: [],
+  guitarChordPractice: {
+    positions: {},
+    recentSessions: [],
+    totalDrillsCompleted: 0,
+  },
   primaryCourseId: 'violao',
   unlockedElectives: false,
   lastAccessedCourseId: 'violao',
@@ -390,6 +450,29 @@ export function validateBackupData(data: unknown): BackupValidationResult {
     manualPracticeLogs: Array.isArray(progressCandidate.manualPracticeLogs)
       ? progressCandidate.manualPracticeLogs
       : [],
+    guitarChordPractice:
+      typeof progressCandidate.guitarChordPractice === 'object' &&
+      progressCandidate.guitarChordPractice !== null &&
+      !Array.isArray(progressCandidate.guitarChordPractice)
+        ? {
+            positions:
+              typeof progressCandidate.guitarChordPractice.positions === 'object' &&
+              progressCandidate.guitarChordPractice.positions !== null
+                ? progressCandidate.guitarChordPractice.positions
+                : {},
+            recentSessions: Array.isArray(progressCandidate.guitarChordPractice.recentSessions)
+              ? progressCandidate.guitarChordPractice.recentSessions
+              : [],
+            totalDrillsCompleted:
+              typeof progressCandidate.guitarChordPractice.totalDrillsCompleted === 'number'
+                ? Math.max(0, progressCandidate.guitarChordPractice.totalDrillsCompleted)
+                : 0,
+            lastPracticedPositionId:
+              typeof progressCandidate.guitarChordPractice.lastPracticedPositionId === 'string'
+                ? progressCandidate.guitarChordPractice.lastPracticedPositionId
+                : undefined,
+          }
+        : INITIAL_PROGRESS.guitarChordPractice,
     lastAccessedCourseId: progressCandidate.lastAccessedCourseId || 'guitarra',
     courseLastLesson: progressCandidate.courseLastLesson || INITIAL_PROGRESS.courseLastLesson,
   };
@@ -561,6 +644,11 @@ export const storageService = {
         practiceLogs: parsed.practiceLogs || {},
         exerciseRepetitions: parsed.exerciseRepetitions || {},
         manualPracticeLogs: parsed.manualPracticeLogs || [],
+        guitarChordPractice: parsed.guitarChordPractice || {
+          positions: {},
+          recentSessions: [],
+          totalDrillsCompleted: 0,
+        },
         lastAccessedCourseId: parsed.lastAccessedCourseId || resolvedPrimary,
         courseLastLesson: {
           ...INITIAL_PROGRESS.courseLastLesson,
@@ -873,6 +961,130 @@ export const storageService = {
         });
       } catch {}
     }
+
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  recordGuitarChordPracticeAttempt(params: {
+    positionId: string;
+    chordKey: string;
+    symbol: string;
+    mode: GuitarChordPracticeModeId;
+    isCorrect: boolean;
+    bpm?: number;
+    durationSeconds?: number;
+    skillId?: string;
+    errorTag?: string;
+  }): UserProgress {
+    const current = this.loadProgress();
+    const todayLocal = getLocalDateString();
+    const existingGp: GuitarChordPracticeProgress = current.guitarChordPractice || {
+      positions: {},
+      recentSessions: [],
+      totalDrillsCompleted: 0,
+    };
+
+    const prevStats: GuitarChordPositionStats = existingGp.positions[params.positionId] || {
+      positionId: params.positionId,
+      chordKey: params.chordKey,
+      symbol: params.symbol,
+      attempts: 0,
+      correct: 0,
+      accuracyPercent: 0,
+      bestBpm: 0,
+      lastPracticedDate: todayLocal,
+      nextReviewDate: todayLocal,
+      modesCompleted: [],
+      mastered: false,
+    };
+
+    const nextAttempts = prevStats.attempts + 1;
+    const nextCorrect = prevStats.correct + (params.isCorrect ? 1 : 0);
+    const nextAccuracy = Math.round((nextCorrect / nextAttempts) * 100);
+    const bpmValue = Math.max(0, Math.round(params.bpm || 0));
+    const nextBestBpm = params.isCorrect ? Math.max(prevStats.bestBpm, bpmValue) : prevStats.bestBpm;
+    const nextModes = params.isCorrect
+      ? Array.from(new Set<GuitarChordPracticeModeId>([...prevStats.modesCompleted, params.mode]))
+      : prevStats.modesCompleted;
+
+    // Critério real de domínio: nunca marcar ao apenas abrir; exige >= 3 tentativas e >= 80% de acerto com acerto atual
+    const isNowMastered =
+      prevStats.mastered ||
+      (params.isCorrect && nextAttempts >= 3 && nextAccuracy >= 80);
+
+    const reviewOffsetDays = !params.isCorrect ? 1 : isNowMastered ? 7 : 3;
+    const nextReviewDate = addDays(todayLocal, reviewOffsetDays);
+
+    const updatedStats: GuitarChordPositionStats = {
+      ...prevStats,
+      positionId: params.positionId,
+      chordKey: params.chordKey,
+      symbol: params.symbol,
+      attempts: nextAttempts,
+      correct: nextCorrect,
+      accuracyPercent: nextAccuracy,
+      bestBpm: nextBestBpm,
+      lastPracticedDate: todayLocal,
+      nextReviewDate,
+      modesCompleted: nextModes,
+      mastered: isNowMastered,
+      masteredDate: isNowMastered ? (prevStats.masteredDate || todayLocal) : undefined,
+    };
+
+    const summaryEntry: GuitarChordPracticeSessionSummary = {
+      id: `gp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: todayLocal,
+      timestamp: new Date().toISOString(),
+      mode: params.mode,
+      positionId: params.positionId,
+      symbol: params.symbol,
+      attempts: 1,
+      correct: params.isCorrect ? 1 : 0,
+      accuracyPercent: params.isCorrect ? 100 : 0,
+      bpm: bpmValue || 70,
+      durationSeconds: Math.max(5, Math.round(params.durationSeconds || 15)),
+    };
+
+    const modeDefaultSkill: Record<GuitarChordPracticeModeId, string> = {
+      chord_formation: 'skill-triads-tetrads',
+      chord_transitions: 'skill-chord-transitions',
+      neck_mastery: 'skill-voice-leading',
+      memorization: 'skill-ear-intervals',
+      rhythm_practice: 'skill-strumming-grooves',
+    };
+
+    const targetSkillId = params.skillId || modeDefaultSkill[params.mode] || 'skill-triads-tetrads';
+    const updatedProfile = recordSkillEvidence(
+      current.pedagogicalProfile || createInitialPedagogicalProfile(),
+      targetSkillId,
+      {
+        source: 'practice_session',
+        score: params.isCorrect ? 92 : 45,
+        accuracyPercent: nextAccuracy,
+        details: `Prática de Guitarra (${params.mode}) em ${params.symbol} (${params.positionId}) — acerto ${nextAccuracy}%${bpmValue ? ` a ${bpmValue} BPM` : ''}.`,
+        errorTag: !params.isCorrect ? (params.errorTag || `guitar-${params.mode}-${params.symbol}`) : undefined,
+      }
+    );
+
+    const effectiveSeconds = Math.max(0, Math.round(params.durationSeconds || 0));
+    const updated: UserProgress = {
+      ...current,
+      todayStudyTimeSeconds: (current.todayStudyTimeSeconds || 0) + effectiveSeconds,
+      totalStudyTimeSeconds: (current.totalStudyTimeSeconds || 0) + effectiveSeconds,
+      practicedBpm: bpmValue > current.practicedBpm && params.isCorrect ? bpmValue : current.practicedBpm,
+      lastStudyDate: todayLocal,
+      pedagogicalProfile: updatedProfile,
+      guitarChordPractice: {
+        positions: {
+          ...existingGp.positions,
+          [params.positionId]: updatedStats,
+        },
+        recentSessions: [summaryEntry, ...(existingGp.recentSessions || [])].slice(0, 60),
+        totalDrillsCompleted: (existingGp.totalDrillsCompleted || 0) + (params.isCorrect ? 1 : 0),
+        lastPracticedPositionId: params.positionId,
+      },
+    };
 
     this.saveProgress(updated);
     return updated;
