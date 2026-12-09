@@ -76,6 +76,59 @@ export function getBassScalePositions(
     }));
 }
 
+interface BassMovablePattern {
+  qualities: MusicChordQualityId[];
+  rootStringFromTop: 0 | 1 | 2; // 0 = lowest string pair, 1 = next pair, etc.
+  offsets: (number | null)[];   // length 3 or 4 applied from baseStringIdx
+  fingers: number[];
+  voicingTag: ValidatedFretboardChord['voicingTag'];
+  inversion: string;
+}
+
+// Geometries valid on consecutive 4ths strings (E-A-D-G and B-E-A-D-G top 4)
+const BASS_4THS_TEMPLATES: BassMovablePattern[] = [
+  // Power structures (R + 5)
+  { qualities: ['power'], rootStringFromTop: 0, offsets: [0, 2, 2, null], fingers: [1, 3, 4, 0], voicingTag: 'power', inversion: 'Fundamental (Power R-5-8)' },
+  { qualities: ['power'], rootStringFromTop: 0, offsets: [0, 2, null, null], fingers: [1, 3, 0, 0], voicingTag: 'power', inversion: 'Fundamental (Bicorde R-5)' },
+  { qualities: ['power'], rootStringFromTop: 1, offsets: [null, 0, 2, 2], fingers: [0, 1, 3, 4], voicingTag: 'power', inversion: 'Fundamental (Power agudo)' },
+
+  // Major triads (R-5-10th and close R-3-5)
+  { qualities: ['major'], rootStringFromTop: 0, offsets: [0, 2, null, 1], fingers: [1, 4, 0, 2], voicingTag: 'triade', inversion: 'Fundamental (R-5-10ª)' },
+  { qualities: ['major'], rootStringFromTop: 0, offsets: [0, -1, -3, null], fingers: [4, 3, 1, 0], voicingTag: 'triade', inversion: 'Fundamental fechada' },
+  { qualities: ['major'], rootStringFromTop: 1, offsets: [null, 0, -1, -3], fingers: [0, 4, 3, 1], voicingTag: 'triade', inversion: 'Fundamental (cordas agudas)' },
+  { qualities: ['major'], rootStringFromTop: 0, offsets: [2, 0, 0, null], fingers: [4, 1, 1, 0], voicingTag: 'inversao', inversion: '1ª Inversão (baixo na 3ª)' },
+
+  // Minor triads
+  { qualities: ['minor'], rootStringFromTop: 0, offsets: [0, 2, null, 0], fingers: [1, 4, 0, 2], voicingTag: 'triade', inversion: 'Fundamental (R-5-b10ª)' },
+  { qualities: ['minor'], rootStringFromTop: 0, offsets: [0, -2, -3, null], fingers: [4, 2, 1, 0], voicingTag: 'triade', inversion: 'Fundamental fechada' },
+  { qualities: ['minor'], rootStringFromTop: 1, offsets: [null, 0, -2, -3], fingers: [0, 4, 2, 1], voicingTag: 'triade', inversion: 'Fundamental (cordas agudas)' },
+  { qualities: ['minor'], rootStringFromTop: 0, offsets: [1, 0, 0, null], fingers: [3, 1, 1, 0], voicingTag: 'inversao', inversion: '1ª Inversão (baixo na b3ª)' },
+
+  // Dim / Aug / Sus2 / Sus4 triads
+  { qualities: ['dim'], rootStringFromTop: 0, offsets: [0, 1, null, 0], fingers: [1, 3, 0, 2], voicingTag: 'triade', inversion: 'Fundamental (R-b5-b10)' },
+  { qualities: ['aug'], rootStringFromTop: 0, offsets: [0, -1, -2, null], fingers: [4, 2, 1, 0], voicingTag: 'triade', inversion: 'Fundamental (R-3-#5)' },
+  { qualities: ['sus2'], rootStringFromTop: 0, offsets: [0, 2, null, -1], fingers: [2, 4, 0, 1], voicingTag: 'triade', inversion: 'Fundamental (R-5-9)' },
+  { qualities: ['sus4'], rootStringFromTop: 0, offsets: [0, 2, null, 2], fingers: [1, 3, 0, 4], voicingTag: 'triade', inversion: 'Fundamental (R-5-11)' },
+
+  // Tetrads (maj7, m7, 7, 7sus4, m7b5, dim7, mMaj7)
+  { qualities: ['maj7'], rootStringFromTop: 0, offsets: [0, null, 1, 1], fingers: [1, 0, 2, 3], voicingTag: 'shell', inversion: 'Shell (R-7-10ª)' },
+  { qualities: ['maj7'], rootStringFromTop: 0, offsets: [0, -1, 1, null], fingers: [2, 1, 4, 0], voicingTag: 'extensao', inversion: 'Fundamental (R-3-7)' },
+  { qualities: ['maj7'], rootStringFromTop: 1, offsets: [null, 0, -1, 1], fingers: [0, 2, 1, 4], voicingTag: 'extensao', inversion: 'Fundamental aguda (R-3-7)' },
+
+  { qualities: ['m7'], rootStringFromTop: 0, offsets: [0, null, 0, 0], fingers: [1, 0, 2, 3], voicingTag: 'shell', inversion: 'Shell (R-b7-b10ª)' },
+  { qualities: ['m7'], rootStringFromTop: 0, offsets: [0, 2, 0, 0], fingers: [1, 4, 1, 1], voicingTag: 'extensao', inversion: 'Tétrade completa (R-5-b7-b3)' },
+  { qualities: ['m7'], rootStringFromTop: 1, offsets: [null, 0, -2, 0], fingers: [0, 3, 1, 4], voicingTag: 'extensao', inversion: 'Fundamental aguda (R-b3-b7)' },
+
+  { qualities: ['7'], rootStringFromTop: 0, offsets: [0, null, 0, 1], fingers: [1, 0, 2, 3], voicingTag: 'shell', inversion: 'Shell (R-b7-10ª)' },
+  { qualities: ['7'], rootStringFromTop: 0, offsets: [0, 2, 0, 1], fingers: [1, 4, 1, 2], voicingTag: 'extensao', inversion: 'Tétrade completa (R-5-b7-3)' },
+  { qualities: ['7'], rootStringFromTop: 1, offsets: [null, 0, -1, 0], fingers: [0, 2, 1, 3], voicingTag: 'extensao', inversion: 'Fundamental aguda (R-3-b7)' },
+
+  { qualities: ['7sus4'], rootStringFromTop: 0, offsets: [0, null, 0, 2], fingers: [1, 0, 2, 4], voicingTag: 'shell', inversion: 'Shell (R-b7-11)' },
+  { qualities: ['m7b5'], rootStringFromTop: 0, offsets: [0, 1, 0, 0], fingers: [1, 4, 2, 3], voicingTag: 'extensao', inversion: 'Meio-diminuto completo (R-b5-b7-b3)' },
+  { qualities: ['dim7'], rootStringFromTop: 0, offsets: [0, 1, -1, 0], fingers: [2, 3, 1, 4], voicingTag: 'extensao', inversion: 'Diminuto completo (R-b5-bb7-b3)' },
+  { qualities: ['mMaj7'], rootStringFromTop: 0, offsets: [0, null, 1, 0], fingers: [1, 0, 3, 2], voicingTag: 'shell', inversion: 'Shell (R-7-b10ª)' },
+];
+
 export function generateBassChordVoicings(
   rootInput: string,
   qualityId: MusicChordQualityId = 'major',
@@ -88,70 +141,131 @@ export function generateBassChordVoicings(
   const results: ValidatedFretboardChord[] = [];
   const seen = new Set<string>();
 
-  // Bass chords sound cleanest on higher strings (e.g., A-D-G or E-D-G in high register) or 10th voicings
-  for (let anchorFret = 1; anchorFret <= 12; anchorFret++) {
-    for (let bassStringIdx = 0; bassStringIdx <= tuning.stringsCount - 3; bassStringIdx++) {
-      const bassOpenSemi = getSemitoneIndex(tuning.strings[bassStringIdx]);
-      const fretForRoot = (((rootSemi - bassOpenSemi) % 12) + 12) % 12;
-      const targetBassFret = fretForRoot === 0 && anchorFret > 5 ? 12 : fretForRoot;
-      if (targetBassFret < anchorFret - 1 || targetBassFret > anchorFret + 2) continue;
+  const pushIfValid = (
+    frets: number[],
+    fingers: number[],
+    voicingTag: ValidatedFretboardChord['voicingTag'],
+    inversionLabel: string
+  ) => {
+    const key = frets.join(',');
+    if (seen.has(key)) return;
 
-      const frets = Array<number>(tuning.stringsCount).fill(-1);
-      const fingers = Array<number>(tuning.stringsCount).fill(0);
-      frets[bassStringIdx] = targetBassFret;
-      fingers[bassStringIdx] = 1;
+    const validation = validateFretboardChordPhysicalAndHarmonic({
+      instrument: 'baixo',
+      root,
+      qualityId,
+      frets,
+      fingers,
+      tuningNotesWithOctave: tuning.strings,
+      maxFretSpan: 4,
+      allowOmittedFifth: true,
+    });
+    if (!validation.isValid) return;
 
-      const chordSemis = theoretical.notes.map((n) => getSemitoneIndex(n));
-      let fCursor = 2;
-      for (let s = bassStringIdx + 1; s < tuning.stringsCount; s++) {
-        const sOpen = getSemitoneIndex(tuning.strings[s]);
-        for (let f = Math.max(0, targetBassFret - 1); f <= targetBassFret + 3; f++) {
-          const semiAt = (sOpen + f) % 12;
-          if (chordSemis.includes(semiAt) && semiAt !== rootSemi) {
-            frets[s] = f;
-            fingers[s] = f === 0 ? 0 : Math.min(4, fCursor++);
-            break;
+    seen.add(key);
+    const activeFrets = frets.filter((f) => f > 0);
+    const minFret = activeFrets.length > 0 ? Math.min(...activeFrets) : 0;
+    const region: ValidatedFretboardChord['region'] =
+      minFret <= 4 ? 'aberta' : minFret <= 9 ? 'media' : 'aguda';
+
+    results.push({
+      id: `bass-${tuningId}-${root}-${qualityId}-${key}`,
+      instrument: 'baixo',
+      symbol: theoretical.symbol,
+      namePt: theoretical.namePt,
+      root,
+      qualityId,
+      tuningId,
+      frets,
+      fingers,
+      baseFret: Math.max(1, minFret),
+      voicingTag,
+      region,
+      inversion: inversionLabel,
+      bassNote: validation.bassNote,
+      notesTheoretical: theoretical.notes,
+      notesPlayed: validation.notesPlayed,
+      stringNotes: validation.stringNotes,
+      isValid: true,
+      validationErrors: [],
+      tips: 'No contrabaixo, priorize bicordes/shell voicings na região média/aguda ou arpejos em tempo real para clareza grave.',
+    });
+  };
+
+  // 1. Apply 4ths-based movable bass templates (shifting onto E..G for standard-4 or B..D / E..G for standard-5)
+  const bandOffsets = tuning.stringsCount === 5 ? [0, 1] : [0];
+  for (const band of bandOffsets) {
+    if (tuningId === 'drop-d-4' && band === 0) continue; // handled below for D1 bottom string
+    for (const tpl of BASS_4THS_TEMPLATES) {
+      if (!tpl.qualities.includes(qualityId)) continue;
+      // For inversion template, root is on string index 2 instead of 0
+      const targetStrIdx =
+        tpl.voicingTag === 'inversao'
+          ? band + 2
+          : band + tpl.rootStringFromTop;
+      if (targetStrIdx >= tuning.stringsCount) continue;
+
+      const openSemi = getSemitoneIndex(tuning.strings[targetStrIdx]);
+      const baseAnchor = (((rootSemi - openSemi) % 12) + 12) % 12;
+
+      for (const anchor of [baseAnchor, baseAnchor + 12]) {
+        if (anchor > 14) continue;
+        const frets = Array<number>(tuning.stringsCount).fill(-1);
+        const fingers = Array<number>(tuning.stringsCount).fill(0);
+        let outOfRange = false;
+
+        tpl.offsets.forEach((off, localIdx) => {
+          const sIdx = band + localIdx;
+          if (sIdx >= tuning.stringsCount || off === null) return;
+          const fret = anchor + off;
+          if (fret < 0 || fret > 17) {
+            outOfRange = true;
+            return;
+          }
+          frets[sIdx] = fret;
+          fingers[sIdx] = fret === 0 ? 0 : tpl.fingers[localIdx] || 1;
+        });
+
+        if (outOfRange) continue;
+        pushIfValid(frets, fingers, tpl.voicingTag, tpl.inversion);
+      }
+    }
+  }
+
+  // 2. Algorithmic fallback across all tunings (including drop-d-4 & extended qualities)
+  if (results.length < 2) {
+    const chordSemis = theoretical.notes.map((n) => getSemitoneIndex(n));
+    for (let anchorFret = 0; anchorFret <= 12 && results.length < 4; anchorFret++) {
+      for (let bassStringIdx = 0; bassStringIdx <= tuning.stringsCount - 3; bassStringIdx++) {
+        const bassOpenSemi = getSemitoneIndex(tuning.strings[bassStringIdx]);
+        const fretForRoot = (((rootSemi - bassOpenSemi) % 12) + 12) % 12;
+        const targetBassFret = fretForRoot === 0 && anchorFret > 5 ? 12 : fretForRoot;
+        if (Math.abs(targetBassFret - anchorFret) > 2) continue;
+
+        const frets = Array<number>(tuning.stringsCount).fill(-1);
+        const fingers = Array<number>(tuning.stringsCount).fill(0);
+        frets[bassStringIdx] = targetBassFret;
+        fingers[bassStringIdx] = targetBassFret === 0 ? 0 : 1;
+
+        let fCursor = 2;
+        for (let s = bassStringIdx + 1; s < tuning.stringsCount; s++) {
+          const sOpen = getSemitoneIndex(tuning.strings[s]);
+          for (let f = Math.max(0, targetBassFret - 3); f <= targetBassFret + 3; f++) {
+            const semiAt = (sOpen + f) % 12;
+            if (chordSemis.includes(semiAt) && semiAt !== rootSemi) {
+              frets[s] = f;
+              fingers[s] = f === 0 ? 0 : Math.min(4, fCursor++);
+              break;
+            }
           }
         }
+        pushIfValid(
+          frets,
+          fingers,
+          frets.filter((f) => f >= 0).length <= 3 ? 'triade' : 'extensao',
+          'Fundamental'
+        );
       }
-
-      const key = frets.join(',');
-      if (seen.has(key)) continue;
-      const validation = validateFretboardChordPhysicalAndHarmonic({
-        instrument: 'baixo',
-        root,
-        qualityId,
-        frets,
-        fingers,
-        tuningNotesWithOctave: tuning.strings,
-        maxFretSpan: 4,
-        allowOmittedFifth: true,
-      });
-      if (!validation.isValid) continue;
-
-      seen.add(key);
-      results.push({
-        id: `bass-${tuningId}-${root}-${qualityId}-${key}`,
-        instrument: 'baixo',
-        symbol: theoretical.symbol,
-        namePt: theoretical.namePt,
-        root,
-        qualityId,
-        tuningId,
-        frets,
-        fingers,
-        baseFret: Math.max(1, targetBassFret),
-        voicingTag: frets.filter((f) => f >= 0).length <= 3 ? 'triade' : 'extensao',
-        region: targetBassFret <= 4 ? 'aberta' : targetBassFret <= 9 ? 'media' : 'aguda',
-        inversion: getSemitoneIndex(validation.bassNote) === rootSemi ? 'Fundamental' : 'Inversão',
-        bassNote: validation.bassNote,
-        notesTheoretical: theoretical.notes,
-        notesPlayed: validation.notesPlayed,
-        stringNotes: validation.stringNotes,
-        isValid: true,
-        validationErrors: [],
-        tips: 'No contrabaixo, toque acordes na região média/aguda para evitar embolamento nos graves.',
-      });
     }
   }
 
@@ -174,6 +288,7 @@ export function buildBassLineForProgression(
     const rootSemi = getSemitoneIndex(chord.root);
     const thirdSemi = getSemitoneIndex(chord.notes[1] || chord.root);
     const fifthSemi = getSemitoneIndex(chord.notes[2] || chord.root);
+    const seventhSemi = getSemitoneIndex(chord.notes[3] || chord.root);
     const nextChord = parseChordSymbolToCalculated(progression[(measureIdx + 1) % progression.length], 2);
     const nextRootSemi = getSemitoneIndex(nextChord.root);
     const chromaticApproachSemi = (nextRootSemi + 11) % 12; // half-step below next root
@@ -183,6 +298,8 @@ export function buildBassLineForProgression(
         ? [rootSemi, rootSemi, rootSemi, fifthSemi]
         : style === 'groove'
         ? [rootSemi, fifthSemi, thirdSemi, rootSemi]
+        : style === 'solo'
+        ? [rootSemi, thirdSemi, fifthSemi, seventhSemi]
         : [rootSemi, thirdSemi, fifthSemi, chromaticApproachSemi];
 
     targetSemis.forEach((semi, beatIdx) => {

@@ -1,5 +1,7 @@
-import { MusicalStyleDefinition } from '../types';
+import { MusicalStyleDefinition, MusicChordQualityId, MusicInstrumentId, SkillLevelId } from '../types';
 import { buildProgressionInKey } from '../core/progressions/progressionEngine';
+import { getSemitoneIndex, normalizeNoteName, semitoneToNoteName, shouldPreferFlats } from '../core/notes/noteTheory';
+import { calculateChord } from '../core/chords/chordTheory';
 
 export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
   {
@@ -368,26 +370,137 @@ export function getStyleDefinition(styleId: string): MusicalStyleDefinition | un
   return MUSICAL_STYLES_CATALOG.find((s) => s.id === styleId);
 }
 
-export function buildStyleProgressionInKey(styleId: string, keyInput: string): string[] {
+interface RomanChordSpec {
+  semitoneOffset: number;
+  qualityId: MusicChordQualityId;
+  bassIntervalOffset?: number;
+}
+
+const ROMAN_SPEC_MAP: Record<string, RomanChordSpec> = {
+  I: { semitoneOffset: 0, qualityId: 'major' },
+  'I/3': { semitoneOffset: 0, qualityId: 'major', bassIntervalOffset: 4 },
+  i: { semitoneOffset: 0, qualityId: 'minor' },
+  Imaj7: { semitoneOffset: 0, qualityId: 'maj7' },
+  i7: { semitoneOffset: 0, qualityId: 'm7' },
+  I7: { semitoneOffset: 0, qualityId: '7' },
+  I5: { semitoneOffset: 0, qualityId: 'power' },
+  i5: { semitoneOffset: 0, qualityId: 'power' },
+  i11: { semitoneOffset: 0, qualityId: 'm11' },
+  bII5: { semitoneOffset: 1, qualityId: 'power' },
+  ii: { semitoneOffset: 2, qualityId: 'minor' },
+  ii7: { semitoneOffset: 2, qualityId: 'm7' },
+  'iiø7': { semitoneOffset: 2, qualityId: 'm7b5' },
+  iii: { semitoneOffset: 4, qualityId: 'minor' },
+  iii7: { semitoneOffset: 4, qualityId: 'm7' },
+  'bIII°': { semitoneOffset: 3, qualityId: 'dim' },
+  bIII5: { semitoneOffset: 3, qualityId: 'power' },
+  IV: { semitoneOffset: 5, qualityId: 'major' },
+  iv: { semitoneOffset: 5, qualityId: 'minor' },
+  iv6: { semitoneOffset: 5, qualityId: 'm6' },
+  IVmaj7: { semitoneOffset: 5, qualityId: 'maj7' },
+  IV7: { semitoneOffset: 5, qualityId: '7' },
+  IV5: { semitoneOffset: 5, qualityId: 'power' },
+  V: { semitoneOffset: 7, qualityId: 'major' },
+  v: { semitoneOffset: 7, qualityId: 'minor' },
+  V7: { semitoneOffset: 7, qualityId: '7' },
+  'V7(b9)': { semitoneOffset: 7, qualityId: '7b9' },
+  'V7(b13)': { semitoneOffset: 7, qualityId: '7b13' },
+  V7sus4: { semitoneOffset: 7, qualityId: '7sus4' },
+  vi: { semitoneOffset: 9, qualityId: 'minor' },
+  vi7: { semitoneOffset: 9, qualityId: 'm7' },
+  VI7: { semitoneOffset: 9, qualityId: '7' },
+  bVI: { semitoneOffset: 8, qualityId: 'major' },
+  bVImaj7: { semitoneOffset: 8, qualityId: 'maj7' },
+  bVI5: { semitoneOffset: 8, qualityId: 'power' },
+  bVII: { semitoneOffset: 10, qualityId: 'major' },
+  bVII7: { semitoneOffset: 10, qualityId: '7' },
+  'bVIImaj7/R': { semitoneOffset: 10, qualityId: 'maj7', bassIntervalOffset: 0 },
+};
+
+export function buildStyleProgressionInKey(
+  styleId: string,
+  keyInput: string,
+  progressionIdx = 0
+): string[] {
   const style = getStyleDefinition(styleId) || MUSICAL_STYLES_CATALOG[0];
-  const isMinor = style.recommendedProgressions[0]?.[0]?.startsWith('i');
-  const mapTemplate = style.recommendedProgressions[0] || ['I', 'V', 'vi', 'IV'];
-  const romanToDegIdx: Record<string, number> = {
-    I: 0, i: 0, Imaj7: 0, i7: 0, I7: 0, I5: 0, i5: 0, i11: 0,
-    ii: 1, ii7: 1, 'iiø7': 1, bII5: 1,
-    iii: 2, iii7: 2, bIII5: 2,
-    IV: 3, iv: 3, IVmaj7: 3, IV7: 3, IV5: 3, iv6: 3,
-    V: 4, v: 4, V7: 4, 'V7(b9)': 4, 'V7(b13)': 4, V7sus4: 4,
-    vi: 5, vi7: 5, VI7: 5, bVI: 5, bVImaj7: 5, bVI5: 5,
-    bVII: 6, bVII7: 6,
-  };
-  const indices = mapTemplate.map((r) => romanToDegIdx[r] ?? 0);
-  return buildProgressionInKey(
-    keyInput,
-    indices,
-    isMinor ? 'menor_natural' : 'maior',
-    style.id === 'rock' || style.id === 'sertanejo' || style.id === 'country' || style.id === 'worship'
-      ? 'triades'
-      : 'tetrades'
-  );
+  const key = normalizeNoteName(keyInput);
+  const keySemi = getSemitoneIndex(key);
+  const preferFlats = shouldPreferFlats(key, 'auto');
+  const template =
+    style.recommendedProgressions[progressionIdx] ||
+    style.recommendedProgressions[0] ||
+    ['I', 'V', 'vi', 'IV'];
+
+  return template.map((roman) => {
+    const spec = ROMAN_SPEC_MAP[roman];
+    if (!spec) {
+      return buildProgressionInKey(keyInput, [0], 'maior', 'tetrades')[0] || key;
+    }
+    const useFlatForChord = preferFlats || roman.startsWith('b');
+    const chordRoot = semitoneToNoteName(keySemi + spec.semitoneOffset, useFlatForChord);
+    const bassNote =
+      spec.bassIntervalOffset !== undefined
+        ? semitoneToNoteName(keySemi + spec.bassIntervalOffset, useFlatForChord)
+        : undefined;
+    return calculateChord(chordRoot, spec.qualityId, {
+      bassNote,
+      accidentalPref: useFlatForChord ? 'flat' : 'sharp',
+    }).symbol;
+  });
+}
+
+export function getStyleDifficultyLevel(style: MusicalStyleDefinition): SkillLevelId {
+  if (
+    style.id === 'jazz' ||
+    style.id === 'fusion' ||
+    style.id === 'metal' ||
+    style.id === 'bossa_nova'
+  ) {
+    return 'avancado';
+  }
+  if (
+    style.id === 'pop_rock' ||
+    style.id === 'sertanejo' ||
+    style.id === 'worship' ||
+    style.id === 'reggae' ||
+    style.id === 'country' ||
+    style.id === 'rock'
+  ) {
+    return 'iniciante';
+  }
+  return 'intermediario';
+}
+
+export function getStyleHarmonicFamilyLabel(style: MusicalStyleDefinition): string {
+  switch (style.category) {
+    case 'brasileiro':
+      return 'Harmonia Brasileira (Samba/Bossa/MPB/Baião)';
+    case 'jazz_blues_soul':
+      return 'Tétrades, Extensões & Modos (Jazz/Soul/Fusion)';
+    case 'rock_metal':
+      return 'Power Chords, Modos Menores & Empréstimo bVII/bII';
+    default:
+      return 'Tríades, add9/sus & Pop Progressivo';
+  }
+}
+
+export function filterMusicalStylesCatalog(filters: {
+  styleId?: string | 'todos';
+  category?: MusicalStyleDefinition['category'] | 'todas';
+  level?: SkillLevelId | 'todos';
+  instrument?: MusicInstrumentId;
+  searchTerm?: string;
+}): MusicalStyleDefinition[] {
+  return MUSICAL_STYLES_CATALOG.filter((style) => {
+    if (filters.styleId && filters.styleId !== 'todos' && style.id !== filters.styleId) return false;
+    if (filters.category && filters.category !== 'todas' && style.category !== filters.category) return false;
+    if (filters.level && filters.level !== 'todos' && getStyleDifficultyLevel(style) !== filters.level) return false;
+    if (filters.searchTerm && filters.searchTerm.trim() !== '') {
+      const q = filters.searchTerm.toLowerCase();
+      const instHint = filters.instrument ? style.instrumentApplications[filters.instrument].focus.toLowerCase() : '';
+      const hay = `${style.namePt} ${style.rhythmicFeel} ${style.harmonicTraits.join(' ')} ${instHint}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
 }

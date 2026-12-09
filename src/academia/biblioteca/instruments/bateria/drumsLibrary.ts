@@ -1,97 +1,99 @@
-import { RhythmPattern } from '../../types/rhythmTypes';
+import { DrumEvent, RhythmPattern } from '../../types/rhythmTypes';
+import { DrumExerciseUnit, DrumPiece } from '../../../music-engine/types';
+import { getValidatedDrumCatalog } from '../../../music-engine/instruments/bateria/bateriaEngine';
 
-export const DRUMS_RHYTHMS_LIBRARY: RhythmPattern[] = [
-  {
-    id: 'paradiddle-rudiment',
-    name: 'Paradiddle Simples (RLRR LRLL)',
-    genre: 'Rudimento',
-    timeSignature: '4/4',
-    tempoRecommended: '80 - 120 BPM',
-    description: 'Rudimento essencial combinando toques alternados e duplos: Direita-Esquerda-Direita-Direita.',
-    rudimentSticking: ['R', 'L', 'R', 'R', 'L', 'R', 'L', 'L'],
-    events: [
-      { beat: 1, limb: 'RH', element: 'snare', accent: true },
-      { beat: 2, limb: 'LH', element: 'snare' },
-      { beat: 3, limb: 'RH', element: 'snare' },
-      { beat: 4, limb: 'RH', element: 'snare' },
-    ]
-  },
-  {
-    id: 'single-stroke-roll',
-    name: 'Single Stroke Roll (Toque Simples)',
-    genre: 'Rudimento',
-    timeSignature: '4/4',
-    tempoRecommended: '90 - 140 BPM',
-    description: 'Alternância rigorosa entre mão direita e esquerda: R-L-R-L.',
-    rudimentSticking: ['R', 'L', 'R', 'L', 'R', 'L', 'R', 'L'],
-    events: [
-      { beat: 1, limb: 'RH', element: 'snare', accent: true },
-      { beat: 2, limb: 'LH', element: 'snare' },
-      { beat: 3, limb: 'RH', element: 'snare' },
-      { beat: 4, limb: 'LH', element: 'snare' },
-    ]
-  },
-  {
-    id: 'double-stroke-roll',
-    name: 'Double Stroke Roll (Toque Duplo / Ruff)',
-    genre: 'Rudimento',
-    timeSignature: '4/4',
-    tempoRecommended: '80 - 130 BPM',
-    description: 'Dois toques com a mão direita seguidos de dois toques com a esquerda: RR-LL.',
-    rudimentSticking: ['R', 'R', 'L', 'L', 'R', 'R', 'L', 'L'],
-    events: [
-      { beat: 1, limb: 'RH', element: 'snare', accent: true },
-      { beat: 2, limb: 'RH', element: 'snare' },
-      { beat: 3, limb: 'LH', element: 'snare' },
-      { beat: 4, limb: 'LH', element: 'snare' },
-    ]
-  },
-  {
-    id: 'rock-groove-basic',
-    name: 'Groove Básico de Rock',
-    genre: 'Rock',
-    timeSignature: '4/4',
-    tempoRecommended: '100 - 130 BPM',
-    description: 'Batida padrão de rock com chimbal em colcheias, bumbo nos tempos 1 e 3, e caixa nos tempos 2 e 4.',
-    events: [
-      { beat: 1, limb: 'RF', element: 'kick', accent: true },
-      { beat: 1, limb: 'RH', element: 'hihat_closed' },
-      { beat: 2, limb: 'LH', element: 'snare', accent: true },
-      { beat: 2, limb: 'RH', element: 'hihat_closed' },
-      { beat: 3, limb: 'RF', element: 'kick', accent: true },
-      { beat: 3, limb: 'RH', element: 'hihat_closed' },
-      { beat: 4, limb: 'LH', element: 'snare', accent: true },
-      { beat: 4, limb: 'RH', element: 'hihat_closed' },
-    ]
-  },
-  {
-    id: 'bossa-nova-groove',
-    name: 'Groove de Bossa Nova',
-    genre: 'Bossa Nova',
-    timeSignature: '2/4',
-    tempoRecommended: '120 - 140 BPM',
-    description: 'Ritmo brasileiro caracterizado pela síncope do bumbo e toque constante no aro/chimbal.',
-    events: [
-      { beat: 1, limb: 'RF', element: 'kick', accent: true },
-      { beat: 1, limb: 'RH', element: 'hihat_closed' },
-      { beat: 1.5, limb: 'RF', element: 'kick' },
-      { beat: 2, limb: 'RH', element: 'hihat_closed' },
-    ]
-  },
-  {
-    id: 'funk-groove-syncopated',
-    name: 'Groove Sincopado de Funk',
-    genre: 'Funk',
-    timeSignature: '4/4',
-    tempoRecommended: '95 - 115 BPM',
-    description: 'Groove dinâmico com notas fantasmas (ghost notes) na caixa e bumbo sincopado.',
-    events: [
-      { beat: 1, limb: 'RF', element: 'kick', accent: true },
-      { beat: 1, limb: 'RH', element: 'hihat_closed' },
-      { beat: 2, limb: 'LH', element: 'snare', accent: true },
-      { beat: 2.5, limb: 'RF', element: 'kick' },
-      { beat: 3, limb: 'RH', element: 'hihat_open' },
-      { beat: 4, limb: 'LH', element: 'snare', accent: true },
-    ]
+function mapPieceToElement(piece: DrumPiece): DrumEvent['element'] {
+  switch (piece) {
+    case 'kick':
+      return 'kick';
+    case 'snare':
+      return 'snare';
+    case 'hihat_closed':
+      return 'hihat_closed';
+    case 'hihat_open':
+      return 'hihat_open';
+    case 'crash':
+      return 'crash';
+    case 'ride':
+      return 'ride';
+    case 'tom_high':
+      return 'tom1';
+    case 'tom_mid':
+      return 'tom2';
+    case 'floor_tom':
+    default:
+      return 'floor_tom';
   }
-];
+}
+
+function mapCategoryToGenre(unit: DrumExerciseUnit): string {
+  switch (unit.category) {
+    case 'rudimento':
+      return 'Rudimento';
+    case 'coordenacao':
+      return 'Coordenação';
+    case 'virada':
+      return 'Virada';
+    case 'polirritmia':
+      return 'Polirritmia';
+    case 'solo':
+      return 'Solo';
+    case 'groove':
+    default:
+      if (unit.styleId === 'bossa_nova') return 'Bossa Nova';
+      if (unit.styleId === 'groove_funk') return 'Funk';
+      if (unit.styleId === 'samba') return 'Samba';
+      if (unit.styleId === 'rock') return 'Rock';
+      if (unit.styleId === 'jazz') return 'Jazz';
+      if (unit.styleId === 'blues') return 'Blues';
+      if (unit.styleId === 'baiao') return 'Baião';
+      if (unit.styleId === 'forro') return 'Forró';
+      if (unit.styleId === 'reggae') return 'Reggae';
+      if (unit.styleId === 'metal') return 'Metal';
+      if (unit.styleId === 'worship') return 'Worship';
+      if (unit.styleId === 'sertanejo') return 'Sertanejo';
+      return 'Groove';
+  }
+}
+
+export function convertDrumUnitToRhythmPattern(unit: DrumExerciseUnit, overrideId?: string): RhythmPattern {
+  const legacyIdMap: Record<string, string> = {
+    'drum-rud-paradiddle': 'paradiddle-rudiment',
+    'drum-rud-single-stroke': 'single-stroke-roll',
+    'drum-rud-double-stroke': 'double-stroke-roll',
+    'drum-groove-rock-4-4': 'rock-groove-basic',
+    'drum-groove-bossa-nova': 'bossa-nova-groove',
+    'drum-groove-funk-ghost': 'funk-groove-syncopated',
+  };
+
+  const beatsPerBar = unit.timeSignature === '2/4' ? 2 : unit.timeSignature === '3/4' ? 3 : unit.timeSignature === '5/4' ? 5 : unit.timeSignature === '7/8' ? 7 : unit.timeSignature === '6/8' ? 6 : 4;
+  const events: DrumEvent[] = unit.hits.map((h) => ({
+    beat: Number((1 + (h.stepIndex / Math.max(1, unit.stepsPerBar)) * beatsPerBar).toFixed(2)),
+    limb: h.limb,
+    element: mapPieceToElement(h.piece),
+    accent: h.accent,
+    ghost: h.ghost,
+  }));
+
+  return {
+    id: overrideId || legacyIdMap[unit.id] || unit.id,
+    name: unit.title,
+    genre: mapCategoryToGenre(unit),
+    timeSignature: unit.timeSignature,
+    tempoRecommended: `${unit.recommendedBpmRange[0]} - ${unit.recommendedBpmRange[1]} BPM`,
+    description: unit.description,
+    events,
+    ...(unit.stickingPattern ? { rudimentSticking: unit.stickingPattern } : {}),
+    category: unit.category,
+    ...(unit.styleId ? { styleId: unit.styleId } : {}),
+    level: unit.level,
+    subdivision: unit.subdivision,
+    unit,
+  };
+}
+
+export const DRUM_CATALOG_UNITS: DrumExerciseUnit[] = getValidatedDrumCatalog();
+
+export const DRUMS_RHYTHMS_LIBRARY: RhythmPattern[] = DRUM_CATALOG_UNITS.map((unit) =>
+  convertDrumUnitToRhythmPattern(unit)
+);

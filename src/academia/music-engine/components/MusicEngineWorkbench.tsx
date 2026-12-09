@@ -1735,7 +1735,22 @@ export const MusicEngineWorkbench: React.FC<MusicEngineWorkbenchProps> = ({
                   <div className="text-[#666672] mt-0.5 line-clamp-2">{item.payloadSummary}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E2DC]">
-                  {item.frequenciesHz && item.frequenciesHz.length > 0 && (
+                  {item.instrument === 'bateria' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rawId = item.id.replace(/^me-drum-/, '');
+                        const drumUnit = getValidatedDrumCatalog().find((u) => u.id === rawId);
+                        if (drumUnit) {
+                          playDrumExercisePattern(drumUnit, item.bpm, slowMode ? 0.65 : 1, false);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#7B1E2B] text-white font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Play className="w-3 h-3 fill-current" />
+                      <span>Tocar Groove</span>
+                    </button>
+                  ) : item.frequenciesHz && item.frequenciesHz.length > 0 ? (
                     <button
                       type="button"
                       onClick={() =>
@@ -1746,7 +1761,7 @@ export const MusicEngineWorkbench: React.FC<MusicEngineWorkbenchProps> = ({
                       <Play className="w-3 h-3 fill-current" />
                       <span>Tocar</span>
                     </button>
-                  )}
+                  ) : null}
                   {onOpenMetronomeAtBpm && (
                     <button
                       type="button"

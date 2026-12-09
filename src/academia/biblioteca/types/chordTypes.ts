@@ -13,7 +13,14 @@ export type ChordCategory =
   | 'extensoes' 
   | 'power' 
   | 'inversao' 
-  | 'caged';
+  | 'caged'
+  | 'sexta'
+  | 'alterado'
+  | 'triade'
+  | 'arpejo'
+  | 'slap'
+  | 'walking'
+  | 'groove';
 
 export interface ChordShapeData {
   id: string;
@@ -33,6 +40,14 @@ export interface ChordShapeData {
   position?: string;
   description?: string;
   tips?: string;
-  inversion?: number; // 0 = fundamental, 1 = 1ª inversão, 2 = 2ª inversão
+  inversion?: number; // 0 = fundamental, 1 = 1ª inversão, 2 = 2ª inversão, 3 = 3ª inversão
   bassNote?: string;
+  region?: 'aberta' | 'media' | 'aguda';
+  tuningId?: string;
+  voicingTag?: string;
+  stringGroup?: string;
+  level?: 'iniciante' | 'intermediario' | 'avancado';
+  styles?: string[];
+  harmonicFamily?: string;
+  inversionLabel?: string;
 }

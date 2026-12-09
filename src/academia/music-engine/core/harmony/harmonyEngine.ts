@@ -42,7 +42,7 @@ const MODE_TEMPLATES: Record<HarmonicMode, DegreeSpec[]> = {
   menor_harmonica: [
     { semitone: 0, romanTriad: 'i', romanTetrad: 'i(maj7)', triadQuality: 'minor', tetradQuality: 'mMaj7', tonalFunction: 'tonica', modeSuggestion: 'Menor Harmônica', scaleId: 'harmonic_minor' },
     { semitone: 2, romanTriad: 'iiº', romanTetrad: 'iiø7', triadQuality: 'dim', tetradQuality: 'm7b5', tonalFunction: 'subdominante', modeSuggestion: 'Lócrio #6', scaleId: 'locrian' },
-    { semitone: 3, romanTriad: 'bIII+', romanTetrad: 'bIII+maj7', triadQuality: 'aug', tetradQuality: 'maj7', tonalFunction: 'tonica', modeSuggestion: 'Jônio #5', scaleId: 'major' },
+    { semitone: 3, romanTriad: 'bIII+', romanTetrad: 'bIII+maj7', triadQuality: 'aug', tetradQuality: 'maj7#5', tonalFunction: 'tonica', modeSuggestion: 'Jônio #5', scaleId: 'major' },
     { semitone: 5, romanTriad: 'iv', romanTetrad: 'iv7', triadQuality: 'minor', tetradQuality: 'm7', tonalFunction: 'subdominante', modeSuggestion: 'Dórico #4', scaleId: 'dorian' },
     { semitone: 7, romanTriad: 'V', romanTetrad: 'V7(b9)', triadQuality: 'major', tetradQuality: '7b9', tonalFunction: 'dominante', modeSuggestion: 'Frígio Dominante', scaleId: 'phrygian_dominant' },
     { semitone: 8, romanTriad: 'bVI', romanTetrad: 'bVImaj7', triadQuality: 'major', tetradQuality: 'maj7', tonalFunction: 'subdominante', modeSuggestion: 'Lídio #2', scaleId: 'lydian' },
@@ -51,13 +51,15 @@ const MODE_TEMPLATES: Record<HarmonicMode, DegreeSpec[]> = {
   menor_melodica: [
     { semitone: 0, romanTriad: 'i', romanTetrad: 'i(maj7)', triadQuality: 'minor', tetradQuality: 'mMaj7', tonalFunction: 'tonica', modeSuggestion: 'Menor Melódica', scaleId: 'melodic_minor' },
     { semitone: 2, romanTriad: 'ii', romanTetrad: 'ii7', triadQuality: 'minor', tetradQuality: 'm7', tonalFunction: 'subdominante', modeSuggestion: 'Dórico b2', scaleId: 'dorian' },
-    { semitone: 3, romanTriad: 'bIII+', romanTetrad: 'bIIImaj7', triadQuality: 'aug', tetradQuality: 'maj7', tonalFunction: 'tonica', modeSuggestion: 'Lídio Aumentado', scaleId: 'lydian' },
+    { semitone: 3, romanTriad: 'bIII+', romanTetrad: 'bIII+maj7', triadQuality: 'aug', tetradQuality: 'maj7#5', tonalFunction: 'tonica', modeSuggestion: 'Lídio Aumentado', scaleId: 'lydian' },
     { semitone: 5, romanTriad: 'IV', romanTetrad: 'IV7(#11)', triadQuality: 'major', tetradQuality: '7#11', tonalFunction: 'subdominante', modeSuggestion: 'Lídio Dominante', scaleId: 'lydian_dominant' },
     { semitone: 7, romanTriad: 'V', romanTetrad: 'V7', triadQuality: 'major', tetradQuality: '7', tonalFunction: 'dominante', modeSuggestion: 'Mixolídio b6', scaleId: 'mixolydian' },
     { semitone: 9, romanTriad: 'viº', romanTetrad: 'viø7', triadQuality: 'dim', tetradQuality: 'm7b5', tonalFunction: 'subdominante', modeSuggestion: 'Lócrio #2', scaleId: 'locrian' },
     { semitone: 11, romanTriad: 'viiº', romanTetrad: 'vii7alt', triadQuality: 'dim', tetradQuality: '7alt', tonalFunction: 'dominante', modeSuggestion: 'Alterado (Super Lócrio)', scaleId: 'altered' },
   ],
 };
+
+const MINOR_FLAT_KEYS = new Set(['D', 'G', 'C', 'F', 'Bb', 'Eb', 'Ab']);
 
 export function generateHarmonicField(
   keyInput: string,
@@ -66,7 +68,10 @@ export function generateHarmonicField(
 ): HarmonicFieldResult {
   const key = normalizeNoteName(keyInput);
   const rootSemi = getSemitoneIndex(key);
-  const preferFlats = shouldPreferFlats(key, 'auto') || mode !== 'maior';
+  const preferFlats =
+    mode === 'maior'
+      ? shouldPreferFlats(key, 'auto')
+      : MINOR_FLAT_KEYS.has(key) || key.includes('b');
 
   const degrees: HarmonicFieldDegree[] = MODE_TEMPLATES[mode].map((spec, idx) => {
     const degreeRoot = semitoneToNoteName(rootSemi + spec.semitone, preferFlats);

@@ -13,6 +13,7 @@ import { MusicalLibrary } from '../../academia/biblioteca/components/MusicalLibr
 import type { InstrumentId } from '../../academia/biblioteca/types/instrumentTypes';
 import type { GuitarChordPosition } from '../../academia/biblioteca/instruments/guitarra/guitarTypes';
 import type { GuitarLibraryTarget } from '../../academia/biblioteca/components/GuitarLibraryView';
+import type { UserProgress } from '../../types';
 
 interface ChordDictionaryViewProps {
   favoriteChords: string[];
@@ -25,6 +26,8 @@ interface ChordDictionaryViewProps {
   onPracticeGuitarPosition?: (position: GuitarChordPosition) => void;
   onReturnToPractice?: () => void;
   showReturnToPractice?: boolean;
+  progress?: UserProgress;
+  onUpdateProgress?: (next: UserProgress) => void;
 }
 
 export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
@@ -38,6 +41,8 @@ export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
   onPracticeGuitarPosition,
   onReturnToPractice,
   showReturnToPractice = false,
+  progress,
+  onUpdateProgress,
 }) => {
   const [activeTabMode, setActiveTabMode] = useState<'dictionary' | 'reverse' | 'caged' | 'validator' | 'lab' | 'sonorities' | 'multinstrument'>(
     initialGuitarTarget ? 'multinstrument' : initialMode || 'dictionary'
@@ -464,6 +469,9 @@ export const ChordDictionaryView: React.FC<ChordDictionaryViewProps> = ({
           onPracticeGuitarPosition={onPracticeGuitarPosition}
           onReturnToPractice={onReturnToPractice}
           showReturnToPractice={showReturnToPractice}
+          progress={progress}
+          onUpdateProgress={onUpdateProgress}
+          onToggleFavoriteChord={onToggleFavorite}
         />
       )}
 

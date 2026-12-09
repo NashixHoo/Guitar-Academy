@@ -37,6 +37,17 @@ export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula
     tensionSemitones: [],
     compatibleScaleIds: ['natural_minor', 'dorian', 'pentatonic_minor'],
   },
+  power: {
+    id: 'power',
+    symbolSuffix: '5',
+    namePt: 'Power Chord (Bicorde de Quinta)',
+    category: 'triade',
+    intervals: [0, 7],
+    degrees: ['R', '5'],
+    essentialSemitones: [0, 7],
+    tensionSemitones: [],
+    compatibleScaleIds: ['pentatonic_minor', 'natural_minor', 'mixolydian'],
+  },
   dim: {
     id: 'dim',
     symbolSuffix: 'dim',
@@ -81,6 +92,17 @@ export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula
     tensionSemitones: [],
     compatibleScaleIds: ['mixolydian', 'major', 'dorian'],
   },
+  '7sus4': {
+    id: '7sus4',
+    symbolSuffix: '7sus4',
+    namePt: 'Sétima Suspensa com 4ª',
+    category: 'suspenso',
+    intervals: [0, 5, 7, 10],
+    degrees: ['R', '4', '5', 'b7'],
+    essentialSemitones: [0, 5, 10],
+    tensionSemitones: [5],
+    compatibleScaleIds: ['mixolydian', 'dorian'],
+  },
   '6': {
     id: '6',
     symbolSuffix: '6',
@@ -102,6 +124,17 @@ export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula
     essentialSemitones: [0, 3, 9],
     tensionSemitones: [9],
     compatibleScaleIds: ['dorian', 'melodic_minor'],
+  },
+  '6/9': {
+    id: '6/9',
+    symbolSuffix: '6/9',
+    namePt: 'Maior com Sexta e Nona',
+    category: 'sexta',
+    intervals: [0, 4, 7, 9, 14],
+    degrees: ['R', '3', '5', '6', '9'],
+    essentialSemitones: [0, 4, 9, 2],
+    tensionSemitones: [9, 2],
+    compatibleScaleIds: ['major', 'pentatonic_major', 'lydian'],
   },
   maj7: {
     id: 'maj7',
@@ -168,6 +201,17 @@ export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula
     essentialSemitones: [0, 3, 11],
     tensionSemitones: [11],
     compatibleScaleIds: ['melodic_minor', 'harmonic_minor'],
+  },
+  'maj7#5': {
+    id: 'maj7#5',
+    symbolSuffix: 'maj7(#5)',
+    namePt: 'Sétima Maior com Quinta Aumentada',
+    category: 'alterado',
+    intervals: [0, 4, 8, 11],
+    degrees: ['R', '3', '#5', '7'],
+    essentialSemitones: [0, 4, 8, 11],
+    tensionSemitones: [8],
+    compatibleScaleIds: ['lydian', 'melodic_minor', 'harmonic_minor'],
   },
   add9: {
     id: 'add9',
@@ -246,6 +290,17 @@ export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula
     tensionSemitones: [2, 5],
     compatibleScaleIds: ['dorian', 'natural_minor', 'phrygian'],
   },
+  maj11: {
+    id: 'maj11',
+    symbolSuffix: 'maj11',
+    namePt: 'Sétima Maior e Décima Primeira',
+    category: 'extensao',
+    intervals: [0, 4, 7, 11, 14, 17],
+    degrees: ['R', '3', '5', '7', '9', '11'],
+    essentialSemitones: [0, 4, 11, 5],
+    tensionSemitones: [2, 5],
+    compatibleScaleIds: ['major', 'lydian'],
+  },
   '13': {
     id: '13',
     symbolSuffix: '13',
@@ -257,13 +312,35 @@ export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula
     tensionSemitones: [2, 9],
     compatibleScaleIds: ['mixolydian', 'diminished_hw'],
   },
+  m13: {
+    id: 'm13',
+    symbolSuffix: 'm13',
+    namePt: 'Menor com Décima Terceira',
+    category: 'extensao',
+    intervals: [0, 3, 7, 10, 14, 21],
+    degrees: ['R', 'b3', '5', 'b7', '9', '13'],
+    essentialSemitones: [0, 3, 10, 9],
+    tensionSemitones: [2, 9],
+    compatibleScaleIds: ['dorian', 'melodic_minor'],
+  },
+  maj13: {
+    id: 'maj13',
+    symbolSuffix: 'maj13',
+    namePt: 'Sétima Maior e Décima Terceira',
+    category: 'extensao',
+    intervals: [0, 4, 7, 11, 14, 21],
+    degrees: ['R', '3', '5', '7', '9', '13'],
+    essentialSemitones: [0, 4, 11, 9],
+    tensionSemitones: [2, 9],
+    compatibleScaleIds: ['major', 'lydian'],
+  },
   '7alt': {
     id: '7alt',
     symbolSuffix: '7alt',
     namePt: 'Dominante Alterado',
     category: 'alterado',
-    intervals: [0, 4, 8, 10, 13, 15],
-    degrees: ['R', '3', '#5', 'b7', 'b9', '#9'],
+    intervals: [0, 4, 6, 8, 10, 13, 15],
+    degrees: ['R', '3', 'b5', '#5', 'b7', 'b9', '#9'],
     essentialSemitones: [0, 4, 10],
     tensionSemitones: [1, 3, 6, 8],
     compatibleScaleIds: ['altered'],
@@ -312,6 +389,28 @@ export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula
     tensionSemitones: [8],
     compatibleScaleIds: ['phrygian_dominant', 'altered'],
   },
+  '7#5': {
+    id: '7#5',
+    symbolSuffix: '7(#5)',
+    namePt: 'Dominante com Quinta Aumentada',
+    category: 'alterado',
+    intervals: [0, 4, 8, 10],
+    degrees: ['R', '3', '#5', 'b7'],
+    essentialSemitones: [0, 4, 8, 10],
+    tensionSemitones: [8],
+    compatibleScaleIds: ['whole_tone', 'altered'],
+  },
+  '7b5': {
+    id: '7b5',
+    symbolSuffix: '7(b5)',
+    namePt: 'Dominante com Quinta Diminuta',
+    category: 'alterado',
+    intervals: [0, 4, 6, 10],
+    degrees: ['R', '3', 'b5', 'b7'],
+    essentialSemitones: [0, 4, 6, 10],
+    tensionSemitones: [6],
+    compatibleScaleIds: ['lydian_dominant', 'altered', 'whole_tone'],
+  },
   quartal: {
     id: 'quartal',
     symbolSuffix: 'quartal',
@@ -332,14 +431,18 @@ const SUFFIX_ALIAS_MAP: Record<string, MusicChordQualityId> = {
   m: 'minor',
   min: 'minor',
   '-': 'minor',
+  '5': 'power',
   dim: 'dim',
   '°': 'dim',
   aug: 'aug',
   '+': 'aug',
   sus2: 'sus2',
   sus4: 'sus4',
+  '7sus4': '7sus4',
   '6': '6',
   m6: 'm6',
+  '6/9': '6/9',
+  '69': '6/9',
   maj7: 'maj7',
   '7M': 'maj7',
   M7: 'maj7',
@@ -350,11 +453,15 @@ const SUFFIX_ALIAS_MAP: Record<string, MusicChordQualityId> = {
   m7b5: 'm7b5',
   'm7(b5)': 'm7b5',
   'ø': 'm7b5',
+  'ø7': 'm7b5',
   dim7: 'dim7',
   '°7': 'dim7',
   mMaj7: 'mMaj7',
   'm(maj7)': 'mMaj7',
-  'm7M': 'mMaj7',
+  m7M: 'mMaj7',
+  'maj7#5': 'maj7#5',
+  'maj7(#5)': 'maj7#5',
+  '7M#5': 'maj7#5',
   add9: 'add9',
   add11: 'add11',
   '9': '9',
@@ -363,7 +470,10 @@ const SUFFIX_ALIAS_MAP: Record<string, MusicChordQualityId> = {
   m9: 'm9',
   '11': '11',
   m11: 'm11',
+  maj11: 'maj11',
   '13': '13',
+  m13: 'm13',
+  maj13: 'maj13',
   '7alt': '7alt',
   '7b9': '7b9',
   '7(b9)': '7b9',
@@ -373,6 +483,10 @@ const SUFFIX_ALIAS_MAP: Record<string, MusicChordQualityId> = {
   '7(#11)': '7#11',
   '7b13': '7b13',
   '7(b13)': '7b13',
+  '7#5': '7#5',
+  '7(#5)': '7#5',
+  '7b5': '7b5',
+  '7(b5)': '7b5',
   quartal: 'quartal',
 };
 
@@ -461,16 +575,21 @@ export function calculateChord(
 
 export function parseChordSymbolToCalculated(symbol: string, baseOctave = 3): CalculatedChord {
   const clean = symbol.trim();
-  const [leftPart, bassPart] = clean.split('/');
-  const match = leftPart.match(/^([A-Ga-g][#b]?)(.*)$/);
+  const tokenized = clean.replace(/6\/9/g, '6__9');
+  const slashIdx = tokenized.lastIndexOf('/');
+  const leftRaw = slashIdx >= 0 ? tokenized.slice(0, slashIdx) : tokenized;
+  const bassRaw = slashIdx >= 0 ? tokenized.slice(slashIdx + 1) : undefined;
+  const leftPart = leftRaw.replace(/6__9/g, '6/9');
+
+  const match = leftPart.match(/^(D[oó]|R[eé]|Mi|F[aá]|Sol|L[aá]|Si|[A-Ga-g])([#b]?)(.*)$/i);
   if (!match) {
     return calculateChord('C', 'major', { baseOctave });
   }
-  const root = normalizeNoteName(match[1]);
-  const suffix = match[2].trim();
+  const root = normalizeNoteName(`${match[1]}${match[2] || ''}`);
+  const suffix = (match[3] || '').trim();
   const qualityId = SUFFIX_ALIAS_MAP[suffix] || 'major';
   return calculateChord(root, qualityId, {
-    bassNote: bassPart ? normalizeNoteName(bassPart) : undefined,
+    bassNote: bassRaw ? normalizeNoteName(bassRaw) : undefined,
     baseOctave,
   });
 }

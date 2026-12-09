@@ -732,6 +732,8 @@ function MainAppContent() {
                   onPracticeGuitarPosition={handlePracticeGuitarPosition}
                   onReturnToPractice={handleReturnFromLibraryToPractice}
                   showReturnToPractice={Boolean(guitarLibraryTarget?.fromPractice)}
+                  progress={progress}
+                  onUpdateProgress={setProgress}
                 />
               )}
 
