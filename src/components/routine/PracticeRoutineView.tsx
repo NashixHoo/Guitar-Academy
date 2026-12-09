@@ -33,7 +33,8 @@ import {
   Check,
   X,
   Activity,
-  Headphones
+  Headphones,
+  Layers
 } from 'lucide-react';
 import { IllustrativeCard } from '../common/IllustrativeCard';
 import { SCREEN_ARTWORKS } from '../../data/visualGallery';
@@ -53,6 +54,12 @@ const GuitarTechniqueView = lazy(() =>
 const EarTrainingLabView = lazy(() =>
   import('../../academia/ouvido/EarTrainingLabView').then((mod) => ({
     default: mod.EarTrainingLabView,
+  }))
+);
+
+const MusicEngineWorkbench = lazy(() =>
+  import('../../academia/music-engine/components/MusicEngineWorkbench').then((mod) => ({
+    default: mod.MusicEngineWorkbench,
   }))
 );
 
@@ -81,7 +88,7 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
   onConsultGuitarPositionInLibrary,
   onReturnToLibrary,
 }) => {
-  const [practiceSubMode, setPracticeSubMode] = useState<'daily' | 'guitar_chords' | 'guitar_technique' | 'ear_training'>(
+  const [practiceSubMode, setPracticeSubMode] = useState<'daily' | 'guitar_chords' | 'guitar_technique' | 'ear_training' | 'music_engine'>(
     initialGuitarTarget ? 'guitar_chords' : 'daily'
   );
 
@@ -509,6 +516,26 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
           <Headphones className="w-4 h-4" />
           <span>Ouvido Musical</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (practiceSubMode !== 'music_engine') {
+              audioEngine.stopMetronome();
+              setIsMetronomeActive(false);
+              setIsSessionRunning(false);
+              setPracticeSubMode('music_engine');
+            }
+          }}
+          className={`flex-1 min-w-[180px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+            practiceSubMode === 'music_engine'
+              ? 'bg-[#7B1E2B] text-white shadow-xs'
+              : 'text-[#4D4D54] hover:text-[#25252A] hover:bg-[#F8F7F4]'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>Motor Musical (5 Inst.)</span>
+        </button>
       </div>
 
       {practiceSubMode === 'guitar_chords' ? (
@@ -559,6 +586,20 @@ export const PracticeRoutineView: React.FC<PracticeRoutineViewProps> = ({
           <EarTrainingLabView
             progress={progress}
             onUpdateProgress={onUpdateProgress}
+          />
+        </Suspense>
+      ) : practiceSubMode === 'music_engine' ? (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#D9D9D9] rounded-2xl p-8 text-center text-sm font-semibold text-[#666672]">
+              Carregando Motor Musical Multinstrumentista...
+            </div>
+          }
+        >
+          <MusicEngineWorkbench
+            progress={progress}
+            onUpdateProgress={onUpdateProgress}
+            onOpenMetronomeAtBpm={onOpenMetronomeAtBpm}
           />
         </Suspense>
       ) : (

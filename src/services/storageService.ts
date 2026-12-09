@@ -28,6 +28,11 @@ import {
   EarTrainingModuleProgress,
   EarTrainingSessionSummary,
   EarTrainingProgress,
+  MusicEngineInstrumentKey,
+  MusicEngineFavoriteItem,
+  MusicEngineSequenceItem,
+  MusicEngineSessionSummary,
+  MusicEnginePracticeProgress,
 } from '../types';
 import {
   createInitialPedagogicalProfile,
@@ -409,6 +414,36 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
     };
   }
 
+  // 8e. Motor Musical Multinstrumentista V1.0 (favoritos, sequência de prática, sessões)
+  const localMe = local.musicEnginePractice;
+  const cloudMe = cloud.musicEnginePractice;
+  let musicEnginePractice: MusicEnginePracticeProgress | undefined = undefined;
+  if (localMe || cloudMe) {
+    const favMap = new Map<string, MusicEngineFavoriteItem>();
+    (cloudMe?.favorites || []).forEach((f) => favMap.set(f.id, f));
+    (localMe?.favorites || []).forEach((f) => favMap.set(f.id, f));
+
+    const seqMap = new Map<string, MusicEngineSequenceItem>();
+    (cloudMe?.sequenceQueue || []).forEach((s) => seqMap.set(s.id, s));
+    (localMe?.sequenceQueue || []).forEach((s) => seqMap.set(s.id, s));
+
+    const meSessionMap = new Map<string, MusicEngineSessionSummary>();
+    (cloudMe?.recentSessions || []).forEach((s) => meSessionMap.set(s.id, s));
+    (localMe?.recentSessions || []).forEach((s) => meSessionMap.set(s.id, s));
+
+    const lastMeInst = localMe?.lastInstrument || cloudMe?.lastInstrument;
+    musicEnginePractice = {
+      favorites: Array.from(favMap.values()).slice(0, 120),
+      sequenceQueue: Array.from(seqMap.values()).slice(0, 60),
+      recentSessions: Array.from(meSessionMap.values()).slice(0, 80),
+      totalSessionsCompleted: Math.max(
+        localMe?.totalSessionsCompleted || 0,
+        cloudMe?.totalSessionsCompleted || 0
+      ),
+      ...(lastMeInst ? { lastInstrument: lastMeInst } : {}),
+    };
+  }
+
   // 9. Perfil pedagógico adaptativo e matrícula de curso principal
   const primaryCourseId = local.primaryCourseId || cloud.primaryCourseId || getPrimaryCourseId(local);
   const unlockedElectives = Boolean(
@@ -434,6 +469,7 @@ export function mergeProgressStates(local: UserProgress, cloud: UserProgress): U
     guitarChordPractice,
     guitarTechniquePractice,
     ...(earTrainingProgress ? { earTrainingProgress } : {}),
+    ...(musicEnginePractice ? { musicEnginePractice } : {}),
     lastStudyDate: getLocalDateString(),
   };
 
@@ -542,6 +578,12 @@ export const INITIAL_PROGRESS: UserProgress = {
     spacedQueue: {},
     recentSessions: [],
     totalChallengesCompleted: 0,
+  },
+  musicEnginePractice: {
+    favorites: [],
+    sequenceQueue: [],
+    recentSessions: [],
+    totalSessionsCompleted: 0,
   },
   primaryCourseId: 'violao',
   unlockedElectives: false,
@@ -820,6 +862,29 @@ export function validateBackupData(data: unknown): BackupValidationResult {
               : {}),
           }
         : INITIAL_PROGRESS.earTrainingProgress,
+    musicEnginePractice:
+      typeof progressCandidate.musicEnginePractice === 'object' &&
+      progressCandidate.musicEnginePractice !== null &&
+      !Array.isArray(progressCandidate.musicEnginePractice)
+        ? {
+            favorites: Array.isArray(progressCandidate.musicEnginePractice.favorites)
+              ? progressCandidate.musicEnginePractice.favorites
+              : [],
+            sequenceQueue: Array.isArray(progressCandidate.musicEnginePractice.sequenceQueue)
+              ? progressCandidate.musicEnginePractice.sequenceQueue
+              : [],
+            recentSessions: Array.isArray(progressCandidate.musicEnginePractice.recentSessions)
+              ? progressCandidate.musicEnginePractice.recentSessions
+              : [],
+            totalSessionsCompleted:
+              typeof progressCandidate.musicEnginePractice.totalSessionsCompleted === 'number'
+                ? Math.max(0, progressCandidate.musicEnginePractice.totalSessionsCompleted)
+                : 0,
+            ...(typeof progressCandidate.musicEnginePractice.lastInstrument === 'string'
+              ? { lastInstrument: progressCandidate.musicEnginePractice.lastInstrument }
+              : {}),
+          }
+        : INITIAL_PROGRESS.musicEnginePractice,
     lastAccessedCourseId: progressCandidate.lastAccessedCourseId || 'guitarra',
     courseLastLesson: progressCandidate.courseLastLesson || INITIAL_PROGRESS.courseLastLesson,
   };
@@ -1015,6 +1080,13 @@ export const storageService = {
           recentSessions: [],
           totalChallengesCompleted: 0,
           ...(parsed.earTrainingProgress || {}),
+        },
+        musicEnginePractice: {
+          favorites: [],
+          sequenceQueue: [],
+          recentSessions: [],
+          totalSessionsCompleted: 0,
+          ...(parsed.musicEnginePractice || {}),
         },
         lastAccessedCourseId: parsed.lastAccessedCourseId || resolvedPrimary,
         courseLastLesson: {
@@ -1941,6 +2013,176 @@ export const storageService = {
       },
     };
 
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  toggleMusicEngineFavorite(item: MusicEngineFavoriteItem): UserProgress {
+    const current = this.loadProgress();
+    const existingMe: MusicEnginePracticeProgress = current.musicEnginePractice || {
+      favorites: [],
+      sequenceQueue: [],
+      recentSessions: [],
+      totalSessionsCompleted: 0,
+    };
+
+    const exists = existingMe.favorites.some((f) => f.id === item.id);
+    const nextFavorites = exists
+      ? existingMe.favorites.filter((f) => f.id !== item.id)
+      : [item, ...existingMe.favorites].slice(0, 120);
+
+    const updated: UserProgress = {
+      ...current,
+      musicEnginePractice: {
+        ...existingMe,
+        favorites: nextFavorites,
+        lastInstrument: item.instrument,
+      },
+    };
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  addMusicEngineSequenceItem(item: MusicEngineSequenceItem): UserProgress {
+    const current = this.loadProgress();
+    const existingMe: MusicEnginePracticeProgress = current.musicEnginePractice || {
+      favorites: [],
+      sequenceQueue: [],
+      recentSessions: [],
+      totalSessionsCompleted: 0,
+    };
+
+    const sanitizedItem: MusicEngineSequenceItem = {
+      id: item.id,
+      kind: item.kind,
+      instrument: item.instrument,
+      title: item.title,
+      key: item.key,
+      bpm: item.bpm,
+      payloadSummary: item.payloadSummary,
+      createdAt: item.createdAt,
+      ...(item.styleId ? { styleId: item.styleId } : {}),
+      ...(item.tablatureOrNotation ? { tablatureOrNotation: item.tablatureOrNotation } : {}),
+      ...(item.frequenciesHz && item.frequenciesHz.length > 0 ? { frequenciesHz: item.frequenciesHz } : {}),
+    };
+
+    const nextQueue = [
+      sanitizedItem,
+      ...existingMe.sequenceQueue.filter((q) => q.id !== sanitizedItem.id),
+    ].slice(0, 60);
+
+    const updated: UserProgress = {
+      ...current,
+      musicEnginePractice: {
+        ...existingMe,
+        sequenceQueue: nextQueue,
+        lastInstrument: sanitizedItem.instrument,
+      },
+    };
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  removeMusicEngineSequenceItem(itemId: string): UserProgress {
+    const current = this.loadProgress();
+    const existingMe: MusicEnginePracticeProgress = current.musicEnginePractice || {
+      favorites: [],
+      sequenceQueue: [],
+      recentSessions: [],
+      totalSessionsCompleted: 0,
+    };
+    const updated: UserProgress = {
+      ...current,
+      musicEnginePractice: {
+        ...existingMe,
+        sequenceQueue: existingMe.sequenceQueue.filter((q) => q.id !== itemId),
+      },
+    };
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  clearMusicEngineSequence(): UserProgress {
+    const current = this.loadProgress();
+    const existingMe: MusicEnginePracticeProgress = current.musicEnginePractice || {
+      favorites: [],
+      sequenceQueue: [],
+      recentSessions: [],
+      totalSessionsCompleted: 0,
+    };
+    const updated: UserProgress = {
+      ...current,
+      musicEnginePractice: {
+        ...existingMe,
+        sequenceQueue: [],
+      },
+    };
+    this.saveProgress(updated);
+    return updated;
+  },
+
+  recordMusicEngineSession(params: {
+    instrument: MusicEngineInstrumentKey;
+    moduleKind: 'notes_intervals' | 'scales_harmony' | 'chords_voicings' | 'solos_improv' | 'styles' | 'practice_sequence';
+    title: string;
+    key: string;
+    bpm: number;
+    durationSeconds?: number;
+  }): UserProgress {
+    const current = this.loadProgress();
+    const todayLocal = getLocalDateString();
+    const existingMe: MusicEnginePracticeProgress = current.musicEnginePractice || {
+      favorites: [],
+      sequenceQueue: [],
+      recentSessions: [],
+      totalSessionsCompleted: 0,
+    };
+
+    const durationSec = Math.max(5, Math.round(params.durationSeconds || 20));
+    const entry: MusicEngineSessionSummary = {
+      id: `me-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: todayLocal,
+      timestamp: new Date().toISOString(),
+      instrument: params.instrument,
+      moduleKind: params.moduleKind,
+      title: params.title,
+      key: params.key,
+      bpm: Math.max(40, Math.min(240, Math.round(params.bpm))),
+      durationSeconds: durationSec,
+    };
+
+    const skillMap: Record<MusicEngineSessionSummary['moduleKind'], string> = {
+      notes_intervals: 'skill-cipher-notes',
+      scales_harmony: 'skill-harmonic-field',
+      chords_voicings: 'skill-triads-tetrads',
+      solos_improv: 'skill-solo-improvisation',
+      styles: 'skill-metronome-44',
+      practice_sequence: 'skill-solo-improvisation',
+    };
+    const targetSkillId = skillMap[params.moduleKind] || 'skill-harmonic-field';
+    const updatedProfile = recordSkillEvidence(
+      current.pedagogicalProfile || createInitialPedagogicalProfile(),
+      targetSkillId,
+      {
+        source: 'practice_session',
+        score: 85,
+        details: `Motor Musical (${params.instrument}): ${params.title} em ${params.key} (${params.bpm} BPM).`,
+      }
+    );
+
+    const updated: UserProgress = {
+      ...current,
+      todayStudyTimeSeconds: (current.todayStudyTimeSeconds || 0) + durationSec,
+      totalStudyTimeSeconds: (current.totalStudyTimeSeconds || 0) + durationSec,
+      lastStudyDate: todayLocal,
+      pedagogicalProfile: updatedProfile,
+      musicEnginePractice: {
+        ...existingMe,
+        recentSessions: [entry, ...(existingMe.recentSessions || [])].slice(0, 80),
+        totalSessionsCompleted: (existingMe.totalSessionsCompleted || 0) + 1,
+        lastInstrument: params.instrument,
+      },
+    };
     this.saveProgress(updated);
     return updated;
   },

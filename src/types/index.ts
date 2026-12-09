@@ -559,6 +559,52 @@ export interface EarTrainingProgress {
   lastPracticedModuleId?: EarTrainingModuleId;
 }
 
+export type MusicEngineInstrumentKey = 'violao' | 'guitarra' | 'baixo' | 'teclado' | 'bateria';
+
+export interface MusicEngineFavoriteItem {
+  id: string;
+  kind: 'chord' | 'scale' | 'arpeggio' | 'notes_drill' | 'phrase_solo' | 'groove_rudiment' | 'style';
+  instrument: MusicEngineInstrumentKey;
+  title: string;
+  key: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface MusicEngineSequenceItem {
+  id: string;
+  kind: 'chord' | 'scale' | 'arpeggio' | 'notes_drill' | 'phrase_solo' | 'groove_rudiment';
+  instrument: MusicEngineInstrumentKey;
+  title: string;
+  key: string;
+  bpm: number;
+  styleId?: string;
+  payloadSummary: string;
+  tablatureOrNotation?: string;
+  frequenciesHz?: number[];
+  createdAt: string;
+}
+
+export interface MusicEngineSessionSummary {
+  id: string;
+  date: string;
+  timestamp: string;
+  instrument: MusicEngineInstrumentKey;
+  moduleKind: 'notes_intervals' | 'scales_harmony' | 'chords_voicings' | 'solos_improv' | 'styles' | 'practice_sequence';
+  title: string;
+  key: string;
+  bpm: number;
+  durationSeconds: number;
+}
+
+export interface MusicEnginePracticeProgress {
+  favorites: MusicEngineFavoriteItem[];
+  sequenceQueue: MusicEngineSequenceItem[];
+  recentSessions: MusicEngineSessionSummary[];
+  totalSessionsCompleted: number;
+  lastInstrument?: MusicEngineInstrumentKey;
+}
+
 export interface UserProgress {
   currentLessonId: string;
   completedLessons: string[];
@@ -583,6 +629,7 @@ export interface UserProgress {
   guitarChordPractice?: GuitarChordPracticeProgress;
   guitarTechniquePractice?: GuitarTechniqueProgress;
   earTrainingProgress?: EarTrainingProgress;
+  musicEnginePractice?: MusicEnginePracticeProgress;
   lastAccessedCourseId?: 'violao' | 'guitarra' | 'canonical' | 'solo' | 'baixo' | 'teclado' | 'bateria';
   courseLastLesson?: Record<string, string>;
   primaryCourseId?: 'violao' | 'guitarra' | 'canonical' | 'solo' | 'baixo' | 'teclado' | 'bateria';

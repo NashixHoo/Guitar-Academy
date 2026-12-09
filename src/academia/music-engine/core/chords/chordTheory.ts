@@ -1,0 +1,496 @@
+import {
+  AccidentalPreference,
+  CalculatedChord,
+  MusicChordFormula,
+  MusicChordQualityId,
+} from '../../types';
+import {
+  getSemitoneIndex,
+  midiToFrequencyHz,
+  noteToMidi,
+  normalizeNoteName,
+  semitoneToNoteName,
+  shouldPreferFlats,
+  toBrazilianNoteName,
+} from '../notes/noteTheory';
+
+export const MUSIC_CHORD_FORMULAS: Record<MusicChordQualityId, MusicChordFormula> = {
+  major: {
+    id: 'major',
+    symbolSuffix: '',
+    namePt: 'Maior',
+    category: 'triade',
+    intervals: [0, 4, 7],
+    degrees: ['R', '3', '5'],
+    essentialSemitones: [0, 4, 7],
+    tensionSemitones: [],
+    compatibleScaleIds: ['major', 'lydian', 'pentatonic_major'],
+  },
+  minor: {
+    id: 'minor',
+    symbolSuffix: 'm',
+    namePt: 'Menor',
+    category: 'triade',
+    intervals: [0, 3, 7],
+    degrees: ['R', 'b3', '5'],
+    essentialSemitones: [0, 3, 7],
+    tensionSemitones: [],
+    compatibleScaleIds: ['natural_minor', 'dorian', 'pentatonic_minor'],
+  },
+  dim: {
+    id: 'dim',
+    symbolSuffix: 'dim',
+    namePt: 'Diminuto',
+    category: 'triade',
+    intervals: [0, 3, 6],
+    degrees: ['R', 'b3', 'b5'],
+    essentialSemitones: [0, 3, 6],
+    tensionSemitones: [],
+    compatibleScaleIds: ['diminished_wh', 'locrian'],
+  },
+  aug: {
+    id: 'aug',
+    symbolSuffix: 'aug',
+    namePt: 'Aumentado',
+    category: 'triade',
+    intervals: [0, 4, 8],
+    degrees: ['R', '3', '#5'],
+    essentialSemitones: [0, 4, 8],
+    tensionSemitones: [],
+    compatibleScaleIds: ['whole_tone', 'lydian'],
+  },
+  sus2: {
+    id: 'sus2',
+    symbolSuffix: 'sus2',
+    namePt: 'Suspenso com 2ª',
+    category: 'suspenso',
+    intervals: [0, 2, 7],
+    degrees: ['R', '2', '5'],
+    essentialSemitones: [0, 2, 7],
+    tensionSemitones: [],
+    compatibleScaleIds: ['major', 'pentatonic_major', 'mixolydian'],
+  },
+  sus4: {
+    id: 'sus4',
+    symbolSuffix: 'sus4',
+    namePt: 'Suspenso com 4ª',
+    category: 'suspenso',
+    intervals: [0, 5, 7],
+    degrees: ['R', '4', '5'],
+    essentialSemitones: [0, 5, 7],
+    tensionSemitones: [],
+    compatibleScaleIds: ['mixolydian', 'major', 'dorian'],
+  },
+  '6': {
+    id: '6',
+    symbolSuffix: '6',
+    namePt: 'Maior com Sexta',
+    category: 'sexta',
+    intervals: [0, 4, 7, 9],
+    degrees: ['R', '3', '5', '6'],
+    essentialSemitones: [0, 4, 9],
+    tensionSemitones: [9],
+    compatibleScaleIds: ['major', 'pentatonic_major', 'lydian'],
+  },
+  m6: {
+    id: 'm6',
+    symbolSuffix: 'm6',
+    namePt: 'Menor com Sexta',
+    category: 'sexta',
+    intervals: [0, 3, 7, 9],
+    degrees: ['R', 'b3', '5', '6'],
+    essentialSemitones: [0, 3, 9],
+    tensionSemitones: [9],
+    compatibleScaleIds: ['dorian', 'melodic_minor'],
+  },
+  maj7: {
+    id: 'maj7',
+    symbolSuffix: 'maj7',
+    namePt: 'Sétima Maior',
+    category: 'tetrade',
+    intervals: [0, 4, 7, 11],
+    degrees: ['R', '3', '5', '7'],
+    essentialSemitones: [0, 4, 11],
+    tensionSemitones: [11],
+    compatibleScaleIds: ['major', 'lydian'],
+  },
+  m7: {
+    id: 'm7',
+    symbolSuffix: 'm7',
+    namePt: 'Menor com Sétima',
+    category: 'tetrade',
+    intervals: [0, 3, 7, 10],
+    degrees: ['R', 'b3', '5', 'b7'],
+    essentialSemitones: [0, 3, 10],
+    tensionSemitones: [10],
+    compatibleScaleIds: ['dorian', 'natural_minor', 'pentatonic_minor'],
+  },
+  '7': {
+    id: '7',
+    symbolSuffix: '7',
+    namePt: 'Dominante com Sétima',
+    category: 'tetrade',
+    intervals: [0, 4, 7, 10],
+    degrees: ['R', '3', '5', 'b7'],
+    essentialSemitones: [0, 4, 10],
+    tensionSemitones: [10],
+    compatibleScaleIds: ['mixolydian', 'blues', 'lydian_dominant'],
+  },
+  m7b5: {
+    id: 'm7b5',
+    symbolSuffix: 'm7b5',
+    namePt: 'Meio-Diminuto',
+    category: 'tetrade',
+    intervals: [0, 3, 6, 10],
+    degrees: ['R', 'b3', 'b5', 'b7'],
+    essentialSemitones: [0, 3, 6, 10],
+    tensionSemitones: [],
+    compatibleScaleIds: ['locrian'],
+  },
+  dim7: {
+    id: 'dim7',
+    symbolSuffix: 'dim7',
+    namePt: 'Diminuto com Sétima',
+    category: 'tetrade',
+    intervals: [0, 3, 6, 9],
+    degrees: ['R', 'b3', 'b5', 'bb7'],
+    essentialSemitones: [0, 3, 6, 9],
+    tensionSemitones: [],
+    compatibleScaleIds: ['diminished_wh'],
+  },
+  mMaj7: {
+    id: 'mMaj7',
+    symbolSuffix: 'm(maj7)',
+    namePt: 'Menor com Sétima Maior',
+    category: 'tetrade',
+    intervals: [0, 3, 7, 11],
+    degrees: ['R', 'b3', '5', '7'],
+    essentialSemitones: [0, 3, 11],
+    tensionSemitones: [11],
+    compatibleScaleIds: ['melodic_minor', 'harmonic_minor'],
+  },
+  add9: {
+    id: 'add9',
+    symbolSuffix: 'add9',
+    namePt: 'Tríade com Nona Adicionada',
+    category: 'extensao',
+    intervals: [0, 4, 7, 14],
+    degrees: ['R', '3', '5', '9'],
+    essentialSemitones: [0, 4, 2],
+    tensionSemitones: [2],
+    compatibleScaleIds: ['major', 'lydian', 'pentatonic_major'],
+  },
+  add11: {
+    id: 'add11',
+    symbolSuffix: 'add11',
+    namePt: 'Tríade com Décima Primeira Adicionada',
+    category: 'extensao',
+    intervals: [0, 4, 7, 17],
+    degrees: ['R', '3', '5', '11'],
+    essentialSemitones: [0, 4, 5],
+    tensionSemitones: [5],
+    compatibleScaleIds: ['major'],
+  },
+  '9': {
+    id: '9',
+    symbolSuffix: '9',
+    namePt: 'Dominante com Nona',
+    category: 'extensao',
+    intervals: [0, 4, 7, 10, 14],
+    degrees: ['R', '3', '5', 'b7', '9'],
+    essentialSemitones: [0, 4, 10, 2],
+    tensionSemitones: [2],
+    compatibleScaleIds: ['mixolydian', 'lydian_dominant'],
+  },
+  maj9: {
+    id: 'maj9',
+    symbolSuffix: 'maj9',
+    namePt: 'Sétima Maior e Nona',
+    category: 'extensao',
+    intervals: [0, 4, 7, 11, 14],
+    degrees: ['R', '3', '5', '7', '9'],
+    essentialSemitones: [0, 4, 11, 2],
+    tensionSemitones: [2],
+    compatibleScaleIds: ['major', 'lydian'],
+  },
+  m9: {
+    id: 'm9',
+    symbolSuffix: 'm9',
+    namePt: 'Menor com Sétima e Nona',
+    category: 'extensao',
+    intervals: [0, 3, 7, 10, 14],
+    degrees: ['R', 'b3', '5', 'b7', '9'],
+    essentialSemitones: [0, 3, 10, 2],
+    tensionSemitones: [2],
+    compatibleScaleIds: ['dorian', 'natural_minor'],
+  },
+  '11': {
+    id: '11',
+    symbolSuffix: '11',
+    namePt: 'Dominante com Décima Primeira',
+    category: 'extensao',
+    intervals: [0, 4, 7, 10, 14, 17],
+    degrees: ['R', '3', '5', 'b7', '9', '11'],
+    essentialSemitones: [0, 10, 5],
+    tensionSemitones: [2, 5],
+    compatibleScaleIds: ['mixolydian'],
+  },
+  m11: {
+    id: 'm11',
+    symbolSuffix: 'm11',
+    namePt: 'Menor com Décima Primeira',
+    category: 'extensao',
+    intervals: [0, 3, 7, 10, 14, 17],
+    degrees: ['R', 'b3', '5', 'b7', '9', '11'],
+    essentialSemitones: [0, 3, 10, 5],
+    tensionSemitones: [2, 5],
+    compatibleScaleIds: ['dorian', 'natural_minor', 'phrygian'],
+  },
+  '13': {
+    id: '13',
+    symbolSuffix: '13',
+    namePt: 'Dominante com Décima Terceira',
+    category: 'extensao',
+    intervals: [0, 4, 7, 10, 14, 21],
+    degrees: ['R', '3', '5', 'b7', '9', '13'],
+    essentialSemitones: [0, 4, 10, 9],
+    tensionSemitones: [2, 9],
+    compatibleScaleIds: ['mixolydian', 'diminished_hw'],
+  },
+  '7alt': {
+    id: '7alt',
+    symbolSuffix: '7alt',
+    namePt: 'Dominante Alterado',
+    category: 'alterado',
+    intervals: [0, 4, 8, 10, 13, 15],
+    degrees: ['R', '3', '#5', 'b7', 'b9', '#9'],
+    essentialSemitones: [0, 4, 10],
+    tensionSemitones: [1, 3, 6, 8],
+    compatibleScaleIds: ['altered'],
+  },
+  '7b9': {
+    id: '7b9',
+    symbolSuffix: '7(b9)',
+    namePt: 'Dominante com Nona Menor',
+    category: 'alterado',
+    intervals: [0, 4, 7, 10, 13],
+    degrees: ['R', '3', '5', 'b7', 'b9'],
+    essentialSemitones: [0, 4, 10, 1],
+    tensionSemitones: [1],
+    compatibleScaleIds: ['phrygian_dominant', 'diminished_hw', 'altered'],
+  },
+  '7#9': {
+    id: '7#9',
+    symbolSuffix: '7(#9)',
+    namePt: 'Dominante com Nona Aumentada',
+    category: 'alterado',
+    intervals: [0, 4, 7, 10, 15],
+    degrees: ['R', '3', '5', 'b7', '#9'],
+    essentialSemitones: [0, 4, 10, 3],
+    tensionSemitones: [3],
+    compatibleScaleIds: ['altered', 'blues', 'diminished_hw'],
+  },
+  '7#11': {
+    id: '7#11',
+    symbolSuffix: '7(#11)',
+    namePt: 'Dominante com Décima Primeira Aumentada',
+    category: 'alterado',
+    intervals: [0, 4, 7, 10, 18],
+    degrees: ['R', '3', '5', 'b7', '#11'],
+    essentialSemitones: [0, 4, 10, 6],
+    tensionSemitones: [6],
+    compatibleScaleIds: ['lydian_dominant', 'whole_tone'],
+  },
+  '7b13': {
+    id: '7b13',
+    symbolSuffix: '7(b13)',
+    namePt: 'Dominante com Décima Terceira Menor',
+    category: 'alterado',
+    intervals: [0, 4, 7, 10, 20],
+    degrees: ['R', '3', '5', 'b7', 'b13'],
+    essentialSemitones: [0, 4, 10, 8],
+    tensionSemitones: [8],
+    compatibleScaleIds: ['phrygian_dominant', 'altered'],
+  },
+  quartal: {
+    id: 'quartal',
+    symbolSuffix: 'quartal',
+    namePt: 'Estrutura Quartal (Empilhamento de 4ªs)',
+    category: 'quartal',
+    intervals: [0, 5, 10, 15],
+    degrees: ['R', '4', 'b7', '#9'],
+    essentialSemitones: [0, 5, 10],
+    tensionSemitones: [3],
+    compatibleScaleIds: ['dorian', 'pentatonic_minor', 'phrygian'],
+  },
+};
+
+const SUFFIX_ALIAS_MAP: Record<string, MusicChordQualityId> = {
+  '': 'major',
+  maj: 'major',
+  M: 'major',
+  m: 'minor',
+  min: 'minor',
+  '-': 'minor',
+  dim: 'dim',
+  '°': 'dim',
+  aug: 'aug',
+  '+': 'aug',
+  sus2: 'sus2',
+  sus4: 'sus4',
+  '6': '6',
+  m6: 'm6',
+  maj7: 'maj7',
+  '7M': 'maj7',
+  M7: 'maj7',
+  'Δ': 'maj7',
+  m7: 'm7',
+  '-7': 'm7',
+  '7': '7',
+  m7b5: 'm7b5',
+  'm7(b5)': 'm7b5',
+  'ø': 'm7b5',
+  dim7: 'dim7',
+  '°7': 'dim7',
+  mMaj7: 'mMaj7',
+  'm(maj7)': 'mMaj7',
+  'm7M': 'mMaj7',
+  add9: 'add9',
+  add11: 'add11',
+  '9': '9',
+  maj9: 'maj9',
+  '9M': 'maj9',
+  m9: 'm9',
+  '11': '11',
+  m11: 'm11',
+  '13': '13',
+  '7alt': '7alt',
+  '7b9': '7b9',
+  '7(b9)': '7b9',
+  '7#9': '7#9',
+  '7(#9)': '7#9',
+  '7#11': '7#11',
+  '7(#11)': '7#11',
+  '7b13': '7b13',
+  '7(b13)': '7b13',
+  quartal: 'quartal',
+};
+
+export function calculateChord(
+  rootInput: string,
+  qualityId: MusicChordQualityId = 'major',
+  options?: {
+    bassNote?: string;
+    inversionIndex?: number;
+    baseOctave?: number;
+    accidentalPref?: AccidentalPreference;
+  }
+): CalculatedChord {
+  const formula = MUSIC_CHORD_FORMULAS[qualityId] || MUSIC_CHORD_FORMULAS.major;
+  const root = normalizeNoteName(rootInput);
+  const rootSemi = getSemitoneIndex(root);
+  const preferFlats =
+    shouldPreferFlats(root, options?.accidentalPref ?? 'auto') ||
+    (options?.accidentalPref !== 'sharp' && formula.degrees.some((d) => d.startsWith('b')) && !root.includes('#'));
+  const baseOctave = options?.baseOctave ?? 3;
+
+  const baseNotes = formula.intervals.map((semi) => semitoneToNoteName(rootSemi + semi, preferFlats));
+  const inversionIndex = options?.inversionIndex ? Math.max(0, Math.min(baseNotes.length - 1, options.inversionIndex)) : 0;
+
+  let orderedNotes = [...baseNotes];
+  let orderedIntervals = [...formula.intervals];
+  let orderedDegrees = [...formula.degrees];
+
+  if (inversionIndex > 0) {
+    orderedNotes = [...baseNotes.slice(inversionIndex), ...baseNotes.slice(0, inversionIndex)];
+    orderedIntervals = [
+      ...formula.intervals.slice(inversionIndex),
+      ...formula.intervals.slice(0, inversionIndex).map((s) => s + 12),
+    ];
+    orderedDegrees = [...formula.degrees.slice(inversionIndex), ...formula.degrees.slice(0, inversionIndex)];
+  }
+
+  const explicitBass = options?.bassNote ? normalizeNoteName(options.bassNote) : undefined;
+  const bassNote = explicitBass || orderedNotes[0];
+  const isSlashChord = Boolean(explicitBass && getSemitoneIndex(explicitBass) !== rootSemi);
+
+  const symbolBase = `${root}${formula.symbolSuffix}`;
+  const symbol = isSlashChord
+    ? `${symbolBase}/${bassNote}`
+    : inversionIndex > 0
+    ? `${symbolBase}/${bassNote}`
+    : symbolBase;
+
+  const startMidi = noteToMidi(`${root}${baseOctave}`);
+  const midis: number[] = [];
+
+  if (isSlashChord && explicitBass) {
+    const bassMidi = noteToMidi(`${explicitBass}${baseOctave - 1}`);
+    midis.push(bassMidi);
+  }
+
+  orderedIntervals.forEach((semi) => {
+    midis.push(startMidi + semi);
+  });
+
+  const notesWithOctave = midis.map((midi) => {
+    const s = ((midi % 12) + 12) % 12;
+    const oct = Math.floor(midi / 12) - 1;
+    return `${semitoneToNoteName(s, preferFlats)}${oct}`;
+  });
+
+  const frequenciesHz = midis.map((midi) => midiToFrequencyHz(midi));
+
+  return {
+    symbol,
+    root,
+    rootPt: toBrazilianNoteName(root),
+    qualityId: formula.id,
+    namePt: `${toBrazilianNoteName(root)} ${formula.namePt}`,
+    bassNote,
+    isSlashChord: isSlashChord || inversionIndex > 0,
+    inversionIndex,
+    notes: orderedNotes,
+    notesPt: orderedNotes.map((n) => toBrazilianNoteName(n)),
+    intervals: orderedIntervals,
+    degrees: orderedDegrees,
+    notesWithOctave,
+    frequenciesHz,
+  };
+}
+
+export function parseChordSymbolToCalculated(symbol: string, baseOctave = 3): CalculatedChord {
+  const clean = symbol.trim();
+  const [leftPart, bassPart] = clean.split('/');
+  const match = leftPart.match(/^([A-Ga-g][#b]?)(.*)$/);
+  if (!match) {
+    return calculateChord('C', 'major', { baseOctave });
+  }
+  const root = normalizeNoteName(match[1]);
+  const suffix = match[2].trim();
+  const qualityId = SUFFIX_ALIAS_MAP[suffix] || 'major';
+  return calculateChord(root, qualityId, {
+    bassNote: bassPart ? normalizeNoteName(bassPart) : undefined,
+    baseOctave,
+  });
+}
+
+export function identifyChordsFromNotes(notesInput: string[]): CalculatedChord[] {
+  if (notesInput.length < 2) return [];
+  const semitonesSet = new Set(notesInput.map((n) => getSemitoneIndex(n)));
+  const candidates: CalculatedChord[] = [];
+
+  const uniqueNotes = Array.from(new Set(notesInput.map((n) => normalizeNoteName(n))));
+  for (const rootCandidate of uniqueNotes) {
+    const rSemi = getSemitoneIndex(rootCandidate);
+    for (const formula of Object.values(MUSIC_CHORD_FORMULAS)) {
+      const formulaModSet = new Set(formula.intervals.map((i) => (rSemi + i) % 12));
+      const allInputInChord = Array.from(semitonesSet).every((s) => formulaModSet.has(s));
+      const essentialsPresent = formula.essentialSemitones.every((e) => semitonesSet.has((rSemi + e) % 12));
+      if (allInputInChord && essentialsPresent) {
+        candidates.push(calculateChord(rootCandidate, formula.id));
+      }
+    }
+  }
+  return candidates;
+}

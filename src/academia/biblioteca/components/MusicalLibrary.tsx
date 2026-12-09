@@ -12,10 +12,16 @@ import { VIOLAO_CHORDS_LIBRARY } from '../instruments/violao/violaoLibrary';
 import { BASS_CHORDS_LIBRARY } from '../instruments/baixo/bassLibrary';
 import { KEYBOARD_CHORDS_LIBRARY } from '../instruments/teclado/keyboardLibrary';
 import { DRUMS_RHYTHMS_LIBRARY } from '../instruments/bateria/drumsLibrary';
-import { Sparkles, BookOpen } from 'lucide-react';
+import { Sparkles, BookOpen, Layers } from 'lucide-react';
 
 const GuitarLibraryView = lazy(() =>
   import('./GuitarLibraryView').then((mod) => ({ default: mod.GuitarLibraryView }))
+);
+
+const MusicEngineWorkbench = lazy(() =>
+  import('../../music-engine/components/MusicEngineWorkbench').then((mod) => ({
+    default: mod.MusicEngineWorkbench,
+  }))
 );
 
 interface MusicalLibraryProps {
@@ -36,6 +42,7 @@ export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({
   const [selectedInstrument, setSelectedInstrument] = useState<InstrumentId>(
     initialGuitarTarget ? 'guitarra' : initialInstrument
   );
+  const [libraryViewMode, setLibraryViewMode] = useState<'catalog' | 'motor'>('catalog');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('todos');
 
@@ -96,24 +103,63 @@ export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({
             </h1>
           </div>
         </div>
-        <p className="text-sm text-[#4D4D54] max-w-2xl font-medium leading-relaxed">
-          Explore bibliotecas especializadas para Violão, Guitarra, Contrabaixo, Teclado/Piano e Bateria com dados musicais precisos, digitações, inversões e áudio interativo.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[#4D4D54] max-w-2xl font-medium leading-relaxed">
+            Explore bibliotecas especializadas para Violão, Guitarra, Contrabaixo, Teclado/Piano e Bateria com dados musicais precisos, digitações, inversões e áudio interativo.
+          </p>
+          <div className="flex items-center gap-1.5 bg-[#F8F7F4] p-1 rounded-xl border border-[#D9D9D9]">
+            <button
+              type="button"
+              onClick={() => setLibraryViewMode('catalog')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                libraryViewMode === 'catalog'
+                  ? 'bg-[#25252A] text-white'
+                  : 'text-[#4D4D54] hover:text-[#25252A]'
+              }`}
+            >
+              Acervos por Instrumento
+            </button>
+            <button
+              type="button"
+              onClick={() => setLibraryViewMode('motor')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                libraryViewMode === 'motor'
+                  ? 'bg-[#7B1E2B] text-white'
+                  : 'text-[#4D4D54] hover:text-[#25252A]'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Motor Musical Completo</span>
+            </button>
+          </div>
+        </div>
 
         {/* Instrument Selector */}
-        <div className="pt-2">
-          <InstrumentLibrarySelector
-            selectedInstrument={selectedInstrument}
-            onSelectInstrument={(inst) => {
-              setSelectedInstrument(inst);
-              setSearchTerm('');
-              setSelectedCategory('todos');
-            }}
-          />
-        </div>
+        {libraryViewMode === 'catalog' && (
+          <div className="pt-2">
+            <InstrumentLibrarySelector
+              selectedInstrument={selectedInstrument}
+              onSelectInstrument={(inst) => {
+                setSelectedInstrument(inst);
+                setSearchTerm('');
+                setSelectedCategory('todos');
+              }}
+            />
+          </div>
+        )}
       </div>
 
-      {selectedInstrument === 'guitarra' ? (
+      {libraryViewMode === 'motor' ? (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-[#D9D9D9] rounded-2xl p-8 text-center text-sm font-semibold text-[#666672]">
+              Carregando Motor Musical Multinstrumentista...
+            </div>
+          }
+        >
+          <MusicEngineWorkbench initialInstrument={selectedInstrument} />
+        </Suspense>
+      ) : selectedInstrument === 'guitarra' ? (
         <Suspense
           fallback={
             <div className="bg-white border border-[#D9D9D9] rounded-2xl p-8 text-center text-sm font-semibold text-[#666672]">
