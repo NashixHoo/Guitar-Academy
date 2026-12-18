@@ -69,6 +69,51 @@ export default defineConfig(({command}) => {
         '@': path.resolve('.'),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-firebase',
+                test: /node_modules[\\/](firebase|@firebase)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-motion',
+                test: /node_modules[\\/](motion|framer-motion)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules[\\/]lucide-react[\\/]/,
+                priority: 15,
+              },
+              {
+                name: 'curriculum-violao',
+                test: /src[\\/](data[\\/]violao|academia[\\/]curriculo[\\/]violao)/,
+                priority: 12,
+              },
+              {
+                name: 'curriculum-instruments',
+                test: /src[\\/](data[\\/](soloCourse|bassCourse|keyboardCourse|drumsCourse)|academia[\\/]curriculo[\\/](guitarra|baixo|teclado|bateria))/,
+                priority: 11,
+              },
+              {
+                name: 'music-engine-core',
+                test: /src[\\/]academia[\\/]music-engine[\\/]/,
+                priority: 10,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

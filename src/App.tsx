@@ -22,24 +22,55 @@ import { Navigation } from './components/layout/Navigation';
 import { BottomNavigation } from './components/layout/BottomNavigation';
 import { SubNavBar } from './components/layout/SubNavBar';
 import { DashboardView } from './components/dashboard/DashboardView';
-import { CurriculumView } from './components/curriculum/CurriculumView';
-import { LessonViewer } from './components/curriculum/LessonViewer';
-import { AcademicSummaryViewer } from './components/curriculum/AcademicSummaryViewer';
-import { PracticeRoutineView } from './components/routine/PracticeRoutineView';
-import { FretboardView } from './components/fretboard/FretboardView';
-import { ChordDictionaryView } from './components/chords/ChordDictionaryView';
-import { MetronomeView } from './components/metronome/MetronomeView';
-import { MusicTheoryView } from './components/theory/MusicTheoryView';
-import { SightReadingView } from './components/reading/SightReadingView';
-import { EarTrainingView } from './components/eartraining/EarTrainingView';
-import { TechniqueView } from './components/technique/TechniqueView';
-import { TunerView } from './components/tuner/TunerView';
-import { GuitarCoachView } from './components/coach/GuitarCoachView';
-import { CoursesView } from './components/curriculum/CoursesView';
+const CurriculumView = lazy(() =>
+  import('./components/curriculum/CurriculumView').then((m) => ({ default: m.CurriculumView }))
+);
+const LessonViewer = lazy(() =>
+  import('./components/curriculum/LessonViewer').then((m) => ({ default: m.LessonViewer }))
+);
+const PracticeRoutineView = lazy(() =>
+  import('./components/routine/PracticeRoutineView').then((m) => ({ default: m.PracticeRoutineView }))
+);
+const FretboardView = lazy(() =>
+  import('./components/fretboard/FretboardView').then((m) => ({ default: m.FretboardView }))
+);
+const ChordDictionaryView = lazy(() =>
+  import('./components/chords/ChordDictionaryView').then((m) => ({ default: m.ChordDictionaryView }))
+);
+const MetronomeView = lazy(() =>
+  import('./components/metronome/MetronomeView').then((m) => ({ default: m.MetronomeView }))
+);
+const MusicTheoryView = lazy(() =>
+  import('./components/theory/MusicTheoryView').then((m) => ({ default: m.MusicTheoryView }))
+);
+const SightReadingView = lazy(() =>
+  import('./components/reading/SightReadingView').then((m) => ({ default: m.SightReadingView }))
+);
+const EarTrainingView = lazy(() =>
+  import('./components/eartraining/EarTrainingView').then((m) => ({ default: m.EarTrainingView }))
+);
+const TechniqueView = lazy(() =>
+  import('./components/technique/TechniqueView').then((m) => ({ default: m.TechniqueView }))
+);
+const TunerView = lazy(() =>
+  import('./components/tuner/TunerView').then((m) => ({ default: m.TunerView }))
+);
+const GuitarCoachView = lazy(() =>
+  import('./components/coach/GuitarCoachView').then((m) => ({ default: m.GuitarCoachView }))
+);
+const CoursesView = lazy(() =>
+  import('./components/curriculum/CoursesView').then((m) => ({ default: m.CoursesView }))
+);
 import { CourseSelectionModal } from './components/curriculum/CourseSelectionModal';
-import { StudyLibraryView } from './components/library/StudyLibraryView';
-import { ProgressView } from './components/progress/ProgressView';
-import { SettingsView } from './components/settings/SettingsView';
+const StudyLibraryView = lazy(() =>
+  import('./components/library/StudyLibraryView').then((m) => ({ default: m.StudyLibraryView }))
+);
+const ProgressView = lazy(() =>
+  import('./components/progress/ProgressView').then((m) => ({ default: m.ProgressView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
 const DiagnosticsView = lazy(() =>
   import('./components/diagnostics/DiagnosticsView').then((m) => ({ default: m.DiagnosticsView }))
 );
@@ -99,6 +130,17 @@ function MainAppContent() {
   const [searchTargetTheoryKey, setSearchTargetTheoryKey] = useState<string | null>(null);
   const [focusSearchTrigger, setFocusSearchTrigger] = useState(0);
   const [showCourseSelectionModal, setShowCourseSelectionModal] = useState(false);
+  const [hasOpenedPractice, setHasOpenedPractice] = useState(false);
+  const [hasOpenedMetronome, setHasOpenedMetronome] = useState(false);
+
+  useEffect(() => {
+    if (currentTab === 'practice-routine' || guitarPracticeTarget) {
+      setHasOpenedPractice(true);
+    }
+    if (currentTab === 'metronome') {
+      setHasOpenedMetronome(true);
+    }
+  }, [currentTab, guitarPracticeTarget]);
 
   useEffect(() => {
     if (user && !loading && !isRoleChecking && isProfileComplete(studentProfile) && !progress.primaryCourseId) {
@@ -614,6 +656,7 @@ function MainAppContent() {
             )}
 
             <div key={currentTab} className="page-enter">
+              <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando módulo...</div>}>
               {/* TAB: Meus Cursos */}
               {currentTab === 'courses' && (
                 <CoursesView
@@ -799,32 +842,41 @@ function MainAppContent() {
                   />
                 </Suspense>
               )}
+              </Suspense>
             </div>
 
-            {/* TAB 3: Sessão de Prática / Rotina Guiada — mantida montada para preservar andamento, BPM, timer e áudio */}
-            <div 
-              className={currentTab === 'practice-routine' ? 'block' : 'hidden'} 
-              aria-hidden={currentTab !== 'practice-routine'}
-            >
-              <PracticeRoutineView
-                progress={progress}
-                onUpdateProgress={setProgress}
-                onSelectLesson={handleSelectLesson}
-                onNavigateTab={(tab) => navigateToTab(tab, null)}
-                onOpenMetronomeAtBpm={handleOpenMetronomeAtBpm}
-                initialGuitarTarget={guitarPracticeTarget}
-                onConsultGuitarPositionInLibrary={handleConsultGuitarChordInLibrary}
-                onReturnToLibrary={handleReturnFromPracticeToLibrary}
-              />
-            </div>
+            {/* TAB 3: Sessão de Prática / Rotina Guiada — mantida montada após abertura para preservar andamento, BPM, timer e áudio */}
+            {hasOpenedPractice && (
+              <div 
+                className={currentTab === 'practice-routine' ? 'block' : 'hidden'} 
+                aria-hidden={currentTab !== 'practice-routine'}
+              >
+                <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando rotina de prática...</div>}>
+                  <PracticeRoutineView
+                    progress={progress}
+                    onUpdateProgress={setProgress}
+                    onSelectLesson={handleSelectLesson}
+                    onNavigateTab={(tab) => navigateToTab(tab, null)}
+                    onOpenMetronomeAtBpm={handleOpenMetronomeAtBpm}
+                    initialGuitarTarget={guitarPracticeTarget}
+                    onConsultGuitarPositionInLibrary={handleConsultGuitarChordInLibrary}
+                    onReturnToLibrary={handleReturnFromPracticeToLibrary}
+                  />
+                </Suspense>
+              </div>
+            )}
 
-            {/* TAB 9: Metrônomo Pro — mantido montado para preservar execução contínua de áudio */}
-            <div 
-              className={currentTab === 'metronome' ? 'block' : 'hidden'} 
-              aria-hidden={currentTab !== 'metronome'}
-            >
-              <MetronomeView />
-            </div>
+            {/* TAB 9: Metrônomo Pro — mantido montado após abertura para preservar execução contínua de áudio */}
+            {hasOpenedMetronome && (
+              <div 
+                className={currentTab === 'metronome' ? 'block' : 'hidden'} 
+                aria-hidden={currentTab !== 'metronome'}
+              >
+                <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando metrônomo...</div>}>
+                  <MetronomeView />
+                </Suspense>
+              </div>
+            )}
           </main>
         </div>
 
