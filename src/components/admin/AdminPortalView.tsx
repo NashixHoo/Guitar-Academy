@@ -23,6 +23,7 @@ import {
   Info,
   Store,
   Banknote,
+  ArrowLeft,
 } from 'lucide-react';
 import { ClassGroup } from '../../types/teacher';
 import { CURRICULUM_LEVELS } from '../../data/curriculum';
@@ -48,7 +49,7 @@ import { StudentAccessManagementPanel } from './StudentAccessManagementPanel';
 import { CommerceManagementPanel } from './CommerceManagementPanel';
 import { FinancialDashboardPanel } from './FinancialDashboardPanel';
 
-type AdminTabKey =
+export type AdminTabKey =
   | 'overview'
   | 'students'
   | 'access'
@@ -58,6 +59,12 @@ type AdminTabKey =
   | 'courses'
   | 'reports'
   | 'security';
+
+export interface AdminPortalViewProps {
+  initialTab?: AdminTabKey;
+  onBack?: () => void;
+  backLabel?: string;
+}
 
 function formatDateTimePtBr(isoValue: string | null): string {
   if (!isoValue) return 'Não informado';
@@ -72,9 +79,17 @@ function formatDateTimePtBr(isoValue: string | null): string {
   });
 }
 
-export const AdminPortalView: React.FC = () => {
+export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
+  initialTab = 'overview',
+  onBack,
+  backLabel = 'Voltar ao Control Center',
+}) => {
   const { user, logOut, setAdminPreviewMode, refreshUserProfile } = useAuth();
-  const [activeTab, setActiveTab] = useState<AdminTabKey>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTabKey>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [selectedAccessStudentUid, setSelectedAccessStudentUid] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'suspended'>('all');
@@ -339,6 +354,19 @@ export const AdminPortalView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#27272A] hover:bg-[#3F3F46] text-[#F4F4F5] text-xs font-semibold border border-[#C5A059]/40 transition cursor-pointer whitespace-nowrap shrink-0"
+              title={backLabel}
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#C5A059]" />
+              <span className="hidden lg:inline">{backLabel}</span>
+              <span className="lg:hidden">Voltar</span>
+            </button>
+          )}
+
           <button
             onClick={handleEnterStudentPreview}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] text-xs font-semibold border border-[#3F3F46] transition cursor-pointer"

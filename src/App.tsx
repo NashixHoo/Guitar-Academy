@@ -86,8 +86,10 @@ const TeacherDashboardView = lazy(() =>
 );
 import { StudentJoinClassModal } from './components/teacher/StudentJoinClassModal';
 import { StudentPrivacyNotice } from './components/teacher/StudentPrivacyNotice';
-const AdminPortalView = lazy(() =>
-  import('./components/admin/AdminPortalView').then((m) => ({ default: m.AdminPortalView }))
+const CorporateControlCenter = lazy(() =>
+  import('./components/admin/CorporateControlCenter').then((m) => ({
+    default: m.CorporateControlCenter,
+  }))
 );
 import { ChordModalProvider } from './contexts/ChordModalContext';
 import { ChordPreviewModal } from './components/chords/ChordPreviewModal';
@@ -552,11 +554,11 @@ function MainAppContent() {
   }
 
   // 4. SEPARAÇÃO ESTRITA DE AMBIENTES:
-  // Administrador autenticado visualiza exclusivamente o painel administrativo (Admin Suite)
+  // Administrador autenticado visualiza exclusivamente o Academy Control Center (que integra o AdminPortalView)
   if (isAdmin && !adminPreviewMode) {
     return (
-      <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando painel administrativo...</div>}>
-        <AdminPortalView />
+      <Suspense fallback={<div className="p-8 text-center text-xs text-[#666672]">Carregando Academy Control Center...</div>}>
+        <CorporateControlCenter />
       </Suspense>
     );
   }

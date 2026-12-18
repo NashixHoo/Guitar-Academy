@@ -4392,8 +4392,8 @@ assert(
 );
 assert(
   appRootCode.includes('if (isAdmin && !adminPreviewMode)') &&
-  appRootCode.includes('<AdminPortalView />'),
-  '29.09 App.tsx monta o AdminPortalView exclusivamente para administradores autenticados fora do modo preview'
+  (appRootCode.includes('<AdminPortalView />') || appRootCode.includes('<CorporateControlCenter />')),
+  '29.09 App.tsx monta o AdminPortalView/CorporateControlCenter exclusivamente para administradores autenticados fora do modo preview'
 );
 
 // 29.10 Zero-Trust e Papéis Autorizativos em firestore.rules
@@ -4653,7 +4653,7 @@ console.log('\n--- GRUPO 31: AUTENTICAÇÃO ADMINISTRATIVA DEFINITIVA E ZERO-TRU
 const appCodeAudit = fs.readFileSync('src/App.tsx', 'utf-8');
 assert(
   appCodeAudit.includes('if (isAdmin && !adminPreviewMode)') &&
-  appCodeAudit.includes('<AdminPortalView />') &&
+  (appCodeAudit.includes('<AdminPortalView />') || appCodeAudit.includes('<CorporateControlCenter />')) &&
   appCodeAudit.includes("!isTeacher && currentTab === 'teacher-dashboard'"),
   '31.1 App.tsx impede que alunos acessem o painel administrativo ou pedagógico mesmo autenticados ou via URL direta'
 );
