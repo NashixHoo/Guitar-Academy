@@ -1,13 +1,14 @@
 import { MusicalStyleDefinition, MusicChordQualityId, MusicInstrumentId, SkillLevelId } from '../types';
-import { buildProgressionInKey } from '../core/progressions/progressionEngine';
 import { getSemitoneIndex, normalizeNoteName, semitoneToNoteName, shouldPreferFlats } from '../core/notes/noteTheory';
-import { calculateChord } from '../core/chords/chordTheory';
+import { calculateChord, MUSIC_CHORD_FORMULAS } from '../core/chords/chordTheory';
 
 export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
   {
     id: 'groove_funk',
     namePt: 'Groove / Funk',
     category: 'jazz_blues_soul',
+    tonality: 'modal',
+    progressionTonalities: ['modal', 'modal'],
     typicalBpmRange: [92, 114],
     typicalTimeSignatures: ['4/4'],
     harmonicTraits: ['Vamps em m7 e 9', 'Acordes de 7#9 e 13', 'Ênfase rítmica em semicolcheias'],
@@ -26,6 +27,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'soul_rnb',
     namePt: 'Soul / R&B',
     category: 'jazz_blues_soul',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'maior'],
     typicalBpmRange: [68, 96],
     typicalTimeSignatures: ['4/4', '6/8'],
     harmonicTraits: ['Tétrades m9, maj9 e 11', 'Inversões slash (IV/V)', 'Acordes de passagem diminutos'],
@@ -44,6 +47,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'jazz',
     namePt: 'Jazz',
     category: 'jazz_blues_soul',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'menor'],
     typicalBpmRange: [105, 190],
     typicalTimeSignatures: ['4/4', '3/4'],
     harmonicTraits: ['Ciclos ii-V-I', 'Dominantes alterados e SubV7', 'Voicings Drop 2/3 e Shell'],
@@ -62,6 +67,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'blues',
     namePt: 'Blues',
     category: 'jazz_blues_soul',
+    tonality: 'maior',
     typicalBpmRange: [65, 125],
     typicalTimeSignatures: ['4/4', '12/8'],
     harmonicTraits: ['Acordes dominantes I7–IV7–V7', 'Turnarounds cromáticos', 'Choque entre 3ª maior e b3'],
@@ -80,6 +86,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'samba',
     namePt: 'Samba',
     category: 'brasileiro',
+    tonality: 'maior',
     typicalBpmRange: [88, 124],
     typicalTimeSignatures: ['2/4'],
     harmonicTraits: ['Baixaria melódica invertida', 'ii-V-I com extensões 6/9 e 7(b13)', 'Dominantes secundárias'],
@@ -98,6 +105,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'pagode',
     namePt: 'Pagode',
     category: 'brasileiro',
+    tonality: 'maior',
     typicalBpmRange: [84, 108],
     typicalTimeSignatures: ['2/4'],
     harmonicTraits: ['Acordes 6/9, maj7, m7(11)', 'Progressões em ciclo VI7 → ii7 → V7', 'Caminhos de baixo cromáticos'],
@@ -116,6 +124,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'bossa_nova',
     namePt: 'Bossa Nova',
     category: 'brasileiro',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'maior'],
     typicalBpmRange: [112, 140],
     typicalTimeSignatures: ['2/4'],
     harmonicTraits: ['maj7, m7, 6/9, 7(b13), m7b5', 'Substituição SubV7', 'Baixo descendente por grau conjunto'],
@@ -134,6 +144,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'mpb',
     namePt: 'MPB',
     category: 'brasileiro',
+    tonality: 'maior',
     typicalBpmRange: [76, 122],
     typicalTimeSignatures: ['4/4', '2/4', '3/4'],
     harmonicTraits: ['Mistura modal, acordes sus4(9) e slash chords', 'Empréstimo modal', 'Modulações diretas'],
@@ -152,6 +163,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'sertanejo',
     namePt: 'Sertanejo',
     category: 'pop_worship_country',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'maior'],
     typicalBpmRange: [72, 128],
     typicalTimeSignatures: ['4/4', '3/4', '2/4'],
     harmonicTraits: ['Tríades maiores/menores com add9 e sus4', 'Duetos em terças/sextas', 'Progressões I-V-vi-IV e I-IV-V'],
@@ -170,6 +183,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'country',
     namePt: 'Country',
     category: 'pop_worship_country',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'maior'],
     typicalBpmRange: [95, 145],
     typicalTimeSignatures: ['4/4', '2/4'],
     harmonicTraits: ['I-IV-V com 6ª e add9', 'Alternância major/minor pentatonic', 'Double-stops e pedal steel bends'],
@@ -188,6 +203,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'rock',
     namePt: 'Rock',
     category: 'rock_metal',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'maior'],
     typicalBpmRange: [100, 138],
     typicalTimeSignatures: ['4/4'],
     harmonicTraits: ['Power chords (5ª) e tríades abertas', 'Acordes de empréstimo bVII e bVI', 'Riffs pentatônicos'],
@@ -206,6 +223,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'pop_rock',
     namePt: 'Pop Rock',
     category: 'pop_worship_country',
+    tonality: 'maior',
     typicalBpmRange: [95, 130],
     typicalTimeSignatures: ['4/4'],
     harmonicTraits: ['I-V-vi-IV', 'Suspensões sus2/add9', 'Sextas e inversões I/3'],
@@ -224,10 +242,12 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'hard_rock',
     namePt: 'Hard Rock',
     category: 'rock_metal',
+    tonality: 'menor',
+    progressionTonalities: ['menor', 'menor'],
     typicalBpmRange: [110, 152],
     typicalTimeSignatures: ['4/4'],
     harmonicTraits: ['Power chords pesados com palm mute', 'Modos Eólio, Dórico e Frígio', 'Pedal tones em corda solta'],
-    recommendedProgressions: [['i', 'bVII', 'bVI', 'V'], ['I5', 'bIII5', 'IV5']],
+    recommendedProgressions: [['i', 'bVII', 'bVI', 'V'], ['i5', 'bIII5', 'IV5']],
     recommendedScaleIds: ['pentatonic_minor', 'blues', 'natural_minor', 'dorian'],
     rhythmicFeel: 'Agressivo com acentos sincopados e riffs em pedal',
     instrumentApplications: {
@@ -242,6 +262,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'metal',
     namePt: 'Metal',
     category: 'rock_metal',
+    tonality: 'menor',
     typicalBpmRange: [128, 210],
     typicalTimeSignatures: ['4/4', '7/8', '6/8'],
     harmonicTraits: ['Afinação Drop D e intervalos de b2/trítono', 'Menor Harmônica e Frígio', 'Arpejos em sweep picking'],
@@ -260,6 +281,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'reggae',
     namePt: 'Reggae',
     category: 'pop_worship_country',
+    tonality: 'menor',
+    progressionTonalities: ['menor', 'maior'],
     typicalBpmRange: [68, 92],
     typicalTimeSignatures: ['4/4'],
     harmonicTraits: ['Vamps de 2 ou 3 acordes', 'Tríades agudas em staccato ("skank")', 'Peso no baixo em região grave'],
@@ -278,6 +301,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'gospel',
     namePt: 'Gospel',
     category: 'jazz_blues_soul',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'maior'],
     typicalBpmRange: [72, 118],
     typicalTimeSignatures: ['4/4', '6/8'],
     harmonicTraits: ['Movimentos I – I/3 – IV – #IV° – I/5', 'Passagens sub-V e ii-V em cadeia', 'Acordes 9, 13 e m11'],
@@ -296,6 +321,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'worship',
     namePt: 'Worship',
     category: 'pop_worship_country',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'maior'],
     typicalBpmRange: [68, 86],
     typicalTimeSignatures: ['4/4', '6/8'],
     harmonicTraits: ['Progressões IV – I – V – vi', 'Pedais contínuos de tônica e quinta', 'Acordes sus2 e add9 abertos'],
@@ -314,6 +341,8 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'forro',
     namePt: 'Forró',
     category: 'brasileiro',
+    tonality: 'maior',
+    progressionTonalities: ['maior', 'menor'],
     typicalBpmRange: [110, 150],
     typicalTimeSignatures: ['2/4'],
     harmonicTraits: ['Xote, pé-de-serra e universitário', 'Acordes maiores, menores e dominantes 7', 'Bordões alternados'],
@@ -332,6 +361,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'baiao',
     namePt: 'Baião',
     category: 'brasileiro',
+    tonality: 'modal',
     typicalBpmRange: [95, 132],
     typicalTimeSignatures: ['2/4'],
     harmonicTraits: ['Modo Mixolídio e Lídio b7 (Lídio Dominante)', 'Pedal na tônica com V7 e bVII', 'Forte caráter modal nordestino'],
@@ -350,6 +380,7 @@ export const MUSICAL_STYLES_CATALOG: MusicalStyleDefinition[] = [
     id: 'fusion',
     namePt: 'Fusion',
     category: 'jazz_blues_soul',
+    tonality: 'modal',
     typicalBpmRange: [100, 160],
     typicalTimeSignatures: ['4/4', '7/8', '5/4'],
     harmonicTraits: ['Vamps modais Dórico/Lídio', 'Estruturas quartais e slash chords complexos', 'Modulações métricas'],
@@ -370,52 +401,172 @@ export function getStyleDefinition(styleId: string): MusicalStyleDefinition | un
   return MUSICAL_STYLES_CATALOG.find((s) => s.id === styleId);
 }
 
-interface RomanChordSpec {
+export interface RomanNumeralSpec {
+  roman: string;
   semitoneOffset: number;
   qualityId: MusicChordQualityId;
+  isLowercase: boolean;
+  bassMode?: 'key_root' | 'chord_interval' | 'explicit_note';
   bassIntervalOffset?: number;
+  bassExplicitNote?: string;
 }
 
-const ROMAN_SPEC_MAP: Record<string, RomanChordSpec> = {
-  I: { semitoneOffset: 0, qualityId: 'major' },
-  'I/3': { semitoneOffset: 0, qualityId: 'major', bassIntervalOffset: 4 },
-  i: { semitoneOffset: 0, qualityId: 'minor' },
-  Imaj7: { semitoneOffset: 0, qualityId: 'maj7' },
-  i7: { semitoneOffset: 0, qualityId: 'm7' },
-  I7: { semitoneOffset: 0, qualityId: '7' },
-  I5: { semitoneOffset: 0, qualityId: 'power' },
-  i5: { semitoneOffset: 0, qualityId: 'power' },
-  i11: { semitoneOffset: 0, qualityId: 'm11' },
-  bII5: { semitoneOffset: 1, qualityId: 'power' },
-  ii: { semitoneOffset: 2, qualityId: 'minor' },
-  ii7: { semitoneOffset: 2, qualityId: 'm7' },
-  'iiø7': { semitoneOffset: 2, qualityId: 'm7b5' },
-  iii: { semitoneOffset: 4, qualityId: 'minor' },
-  iii7: { semitoneOffset: 4, qualityId: 'm7' },
-  'bIII°': { semitoneOffset: 3, qualityId: 'dim' },
-  bIII5: { semitoneOffset: 3, qualityId: 'power' },
-  IV: { semitoneOffset: 5, qualityId: 'major' },
-  iv: { semitoneOffset: 5, qualityId: 'minor' },
-  iv6: { semitoneOffset: 5, qualityId: 'm6' },
-  IVmaj7: { semitoneOffset: 5, qualityId: 'maj7' },
-  IV7: { semitoneOffset: 5, qualityId: '7' },
-  IV5: { semitoneOffset: 5, qualityId: 'power' },
-  V: { semitoneOffset: 7, qualityId: 'major' },
-  v: { semitoneOffset: 7, qualityId: 'minor' },
-  V7: { semitoneOffset: 7, qualityId: '7' },
-  'V7(b9)': { semitoneOffset: 7, qualityId: '7b9' },
-  'V7(b13)': { semitoneOffset: 7, qualityId: '7b13' },
-  V7sus4: { semitoneOffset: 7, qualityId: '7sus4' },
-  vi: { semitoneOffset: 9, qualityId: 'minor' },
-  vi7: { semitoneOffset: 9, qualityId: 'm7' },
-  VI7: { semitoneOffset: 9, qualityId: '7' },
-  bVI: { semitoneOffset: 8, qualityId: 'major' },
-  bVImaj7: { semitoneOffset: 8, qualityId: 'maj7' },
-  bVI5: { semitoneOffset: 8, qualityId: 'power' },
-  bVII: { semitoneOffset: 10, qualityId: 'major' },
-  bVII7: { semitoneOffset: 10, qualityId: '7' },
-  'bVIImaj7/R': { semitoneOffset: 10, qualityId: 'maj7', bassIntervalOffset: 0 },
+const ROMAN_DEGREE_SEMITONES: Record<string, number> = {
+  I: 0,
+  II: 2,
+  III: 4,
+  IV: 5,
+  V: 7,
+  VI: 9,
+  VII: 11,
 };
+
+function resolveRomanQuality(suffix: string, isLower: boolean): MusicChordQualityId | null {
+  const s = suffix.trim();
+  if (s === '') return isLower ? 'minor' : 'major';
+  if (s === '5') return 'power';
+  if (s === '°' || s === 'º' || s === 'dim') return 'dim';
+  if (s === '°7' || s === 'º7' || s === 'dim7') return 'dim7';
+  if (s === 'ø' || s === 'ø7' || s === 'm7b5' || s === 'm7(b5)') return 'm7b5';
+  if (s === '+' || s === 'aug') return 'aug';
+  if (s === '+maj7' || s === 'maj7(#5)' || s === 'maj7#5') return 'maj7#5';
+  if (s === 'maj7' || s === '7M' || s === 'M7') return isLower ? 'mMaj7' : 'maj7';
+  if (s === '(maj7)' || s === 'm(maj7)' || s === 'mMaj7') return 'mMaj7';
+  if (s === '7sus4' || s === '7sus') return '7sus4';
+  if (s === 'sus4' || s === 'sus') return 'sus4';
+  if (s === 'sus2') return 'sus2';
+  if (s === '6/9') return '6/9';
+  if (s === '6') return isLower ? 'm6' : '6';
+  if (s === 'm6') return 'm6';
+  if (s === 'add9') return 'add9';
+  if (s === 'add11') return 'add11';
+  if (s === '9') return isLower ? 'm9' : '9';
+  if (s === 'm9') return 'm9';
+  if (s === 'maj9') return 'maj9';
+  if (s === '11') return isLower ? 'm11' : '11';
+  if (s === 'm11') return 'm11';
+  if (s === 'maj11') return 'maj11';
+  if (s === '13') return isLower ? 'm13' : '13';
+  if (s === 'm13') return 'm13';
+  if (s === 'maj13') return 'maj13';
+  if (s === '7alt' || s === 'alt') return '7alt';
+  if (s === '7(b9)' || s === '7b9') return '7b9';
+  if (s === '7(#9)' || s === '7#9') return '7#9';
+  if (s === '7(#11)' || s === '7#11') return '7#11';
+  if (s === '7(b13)' || s === '7b13') return '7b13';
+  if (s === '7(#5)' || s === '7#5') return '7#5';
+  if (s === '7(b5)' || s === '7b5') return '7b5';
+  if (s === '7') return isLower ? 'm7' : '7';
+  if (s === 'm7') return 'm7';
+  if (s === 'm') return 'minor';
+  return null;
+}
+
+export function parseRomanNumeralSpec(romanInput: string): RomanNumeralSpec {
+  const clean = romanInput.trim();
+  const protectedSlash = clean.replace(/6\/9/g, '6__9');
+  const slashIdx = protectedSlash.lastIndexOf('/');
+  const leftRaw = slashIdx >= 0 ? protectedSlash.slice(0, slashIdx) : protectedSlash;
+  const bassRaw = slashIdx >= 0 ? protectedSlash.slice(slashIdx + 1).trim() : undefined;
+  const left = leftRaw.replace(/6__9/g, '6/9').trim();
+
+  // Order longest Roman tokens first so "iii" never splits as "i"+"ii" and "iv" never splits as "i"+"v"
+  const match = left.match(/^([b#]{0,2})(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*)$/);
+  if (!match) {
+    throw new Error(`Algarismo romano inválido: "${romanInput}"`);
+  }
+
+  const acc = match[1];
+  const numeral = match[2];
+  const suffix = match[3] || '';
+  const isLowercase = numeral === numeral.toLowerCase();
+
+  let offset = ROMAN_DEGREE_SEMITONES[numeral.toUpperCase()];
+  for (const ch of acc) {
+    if (ch === 'b') offset -= 1;
+    else if (ch === '#') offset += 1;
+  }
+  const semitoneOffset = ((offset % 12) + 12) % 12;
+
+  const qualityId = resolveRomanQuality(suffix, isLowercase);
+  if (!qualityId) {
+    throw new Error(`Sufixo harmônico romano não suportado em "${romanInput}": "${suffix}"`);
+  }
+
+  let bassMode: RomanNumeralSpec['bassMode'];
+  let bassIntervalOffset: number | undefined;
+  let bassExplicitNote: string | undefined;
+
+  if (bassRaw) {
+    if (bassRaw === 'R' || bassRaw === '1') {
+      bassMode = 'key_root';
+      bassIntervalOffset = 0;
+    } else if (/^[b#]?(2|3|4|5|6|7)$/.test(bassRaw)) {
+      bassMode = 'chord_interval';
+      const formula = MUSIC_CHORD_FORMULAS[qualityId];
+      const degMap: Record<string, number> = {
+        '2': 2, b2: 1, '#2': 3,
+        '3': formula.intervals.includes(3) ? 3 : 4, b3: 3,
+        '4': 5, '#4': 6,
+        '5': formula.intervals.includes(6) ? 6 : formula.intervals.includes(8) ? 8 : 7, b5: 6, '#5': 8,
+        '6': 9, b6: 8,
+        '7': formula.intervals.includes(11) ? 11 : formula.intervals.includes(10) ? 10 : 11, b7: 10,
+      };
+      bassIntervalOffset = degMap[bassRaw] ?? 0;
+    } else {
+      bassMode = 'explicit_note';
+      bassExplicitNote = normalizeNoteName(bassRaw);
+    }
+  }
+
+  return {
+    roman: clean,
+    semitoneOffset,
+    qualityId,
+    isLowercase,
+    bassMode,
+    bassIntervalOffset,
+    bassExplicitNote,
+  };
+}
+
+export function getStyleProgressionTonality(
+  styleId: string,
+  progressionIdx = 0
+): 'maior' | 'menor' | 'modal' {
+  const style = getStyleDefinition(styleId);
+  if (!style) return 'maior';
+  return style.progressionTonalities?.[progressionIdx] || style.tonality;
+}
+
+export function buildRomanNumeralChordInKey(
+  roman: string,
+  keyInput: string,
+  tonalityHint?: 'maior' | 'menor' | 'modal'
+): string {
+  const key = normalizeNoteName(keyInput);
+  const keySemi = getSemitoneIndex(key);
+  const spec = parseRomanNumeralSpec(roman);
+  const preferFlats =
+    tonalityHint === 'menor'
+      ? new Set(['D', 'G', 'C', 'F', 'Bb', 'Eb', 'Ab']).has(key) || key.includes('b') || roman.startsWith('b')
+      : shouldPreferFlats(key, 'auto') || roman.startsWith('b');
+
+  const chordRoot = semitoneToNoteName(keySemi + spec.semitoneOffset, preferFlats);
+  let bassNote: string | undefined;
+  if (spec.bassMode === 'key_root') {
+    bassNote = key;
+  } else if (spec.bassMode === 'chord_interval' && spec.bassIntervalOffset !== undefined) {
+    bassNote = semitoneToNoteName(getSemitoneIndex(chordRoot) + spec.bassIntervalOffset, preferFlats);
+  } else if (spec.bassMode === 'explicit_note' && spec.bassExplicitNote) {
+    bassNote = spec.bassExplicitNote;
+  }
+
+  return calculateChord(chordRoot, spec.qualityId, {
+    bassNote,
+    accidentalPref: preferFlats ? 'flat' : 'sharp',
+  }).symbol;
+}
 
 export function buildStyleProgressionInKey(
   styleId: string,
@@ -423,30 +574,13 @@ export function buildStyleProgressionInKey(
   progressionIdx = 0
 ): string[] {
   const style = getStyleDefinition(styleId) || MUSICAL_STYLES_CATALOG[0];
-  const key = normalizeNoteName(keyInput);
-  const keySemi = getSemitoneIndex(key);
-  const preferFlats = shouldPreferFlats(key, 'auto');
+  const tonality = getStyleProgressionTonality(style.id, progressionIdx);
   const template =
     style.recommendedProgressions[progressionIdx] ||
     style.recommendedProgressions[0] ||
     ['I', 'V', 'vi', 'IV'];
 
-  return template.map((roman) => {
-    const spec = ROMAN_SPEC_MAP[roman];
-    if (!spec) {
-      return buildProgressionInKey(keyInput, [0], 'maior', 'tetrades')[0] || key;
-    }
-    const useFlatForChord = preferFlats || roman.startsWith('b');
-    const chordRoot = semitoneToNoteName(keySemi + spec.semitoneOffset, useFlatForChord);
-    const bassNote =
-      spec.bassIntervalOffset !== undefined
-        ? semitoneToNoteName(keySemi + spec.bassIntervalOffset, useFlatForChord)
-        : undefined;
-    return calculateChord(chordRoot, spec.qualityId, {
-      bassNote,
-      accidentalPref: useFlatForChord ? 'flat' : 'sharp',
-    }).symbol;
-  });
+  return template.map((roman) => buildRomanNumeralChordInKey(roman, keyInput, tonality));
 }
 
 export function getStyleDifficultyLevel(style: MusicalStyleDefinition): SkillLevelId {

@@ -207,6 +207,13 @@ export const MusicEngineWorkbench: React.FC<MusicEngineWorkbenchProps> = ({
   }, [initialInstrument]);
 
   useEffect(() => {
+    stopMusicEnginePlayback();
+    setActivePlayNote(null);
+    setActiveMidi(null);
+    setActiveDrumStep(null);
+  }, [instrument, mode]);
+
+  useEffect(() => {
     return () => {
       stopMusicEnginePlayback();
     };
@@ -273,11 +280,12 @@ export const MusicEngineWorkbench: React.FC<MusicEngineWorkbenchProps> = ({
   const calculatedChord = useMemo(() => parseChordSymbolToCalculated(chordInputSymbol, 3), [chordInputSymbol]);
 
   const fretboardShapes = useMemo<ValidatedFretboardChord[]>(() => {
-    if (instrument === 'violao') return generateViolaoChordsFor(rootKey, selectedQuality, violaoTuning);
-    if (instrument === 'baixo') return generateBassChordVoicings(rootKey, selectedQuality, bassTuning);
-    if (instrument === 'guitarra') {
+    let list: ValidatedFretboardChord[] = [];
+    if (instrument === 'violao') list = generateViolaoChordsFor(rootKey, selectedQuality, violaoTuning);
+    else if (instrument === 'baixo') list = generateBassChordVoicings(rootKey, selectedQuality, bassTuning);
+    else if (instrument === 'guitarra') {
       const positions = queryGuitarDynamicChords(rootKey, selectedQuality, guitarTuning);
-      return positions.map((pos) => ({
+      list = positions.map((pos) => ({
         id: pos.id,
         instrument: 'guitarra',
         symbol: pos.symbol,
@@ -327,17 +335,26 @@ export const MusicEngineWorkbench: React.FC<MusicEngineWorkbenchProps> = ({
         tips: pos.tips || pos.harmonicExplanation || `${pos.namePt} • Região ${pos.region}.`,
       }));
     }
-    return [];
-  }, [instrument, rootKey, selectedQuality, violaoTuning, bassTuning, guitarTuning]);
+
+    if (slashBass && list.length > 1) {
+      const targetBassSemi = getSemitoneIndex(slashBass);
+      return [...list].sort((a, b) => {
+        const aMatch = getSemitoneIndex(a.bassNote) === targetBassSemi ? 0 : 1;
+        const bMatch = getSemitoneIndex(b.bassNote) === targetBassSemi ? 0 : 1;
+        return aMatch - bMatch;
+      });
+    }
+    return list;
+  }, [instrument, rootKey, selectedQuality, slashBass, violaoTuning, bassTuning, guitarTuning]);
 
   const keyboardVoicings = useMemo<KeyboardChordVoicingV1[]>(() => {
     if (instrument !== 'teclado') return [];
-    return generateKeyboardChordVoicings(rootKey, selectedQuality, keyboardRange);
-  }, [instrument, rootKey, selectedQuality, keyboardRange]);
+    return generateKeyboardChordVoicings(rootKey, selectedQuality, keyboardRange, slashBass || undefined);
+  }, [instrument, rootKey, selectedQuality, keyboardRange, slashBass]);
 
   useEffect(() => {
     setSelectedShapeIndex(0);
-  }, [instrument, rootKey, selectedQuality, violaoTuning, guitarTuning, bassTuning, keyboardRange]);
+  }, [instrument, rootKey, selectedQuality, slashBass, violaoTuning, guitarTuning, bassTuning, keyboardRange]);
 
   const activeFretShape = fretboardShapes[selectedShapeIndex] || fretboardShapes[0] || null;
   const activeKbVoicing = keyboardVoicings[selectedShapeIndex] || keyboardVoicings[0] || null;
@@ -380,8 +397,8 @@ export const MusicEngineWorkbench: React.FC<MusicEngineWorkbenchProps> = ({
   );
 
   const improvRoadmap = useMemo(
-    () => buildImprovisationRoadmap(styleProgression, rootKey, instrument, selectedStyleId, soloLevel),
-    [styleProgression, rootKey, instrument, selectedStyleId, soloLevel]
+    () => buildImprovisationRoadmap(generatedSolo.progression, generatedSolo.key, instrument, selectedStyleId, soloLevel),
+    [generatedSolo.progression, generatedSolo.key, instrument, selectedStyleId, soloLevel]
   );
 
   const bassLinePreview = useMemo(() => {

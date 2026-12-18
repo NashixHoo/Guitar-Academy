@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RhythmPattern } from '../types/rhythmTypes';
 import { Disc, Play, Square } from 'lucide-react';
 import { playDrumExercisePattern, stopMusicEnginePlayback } from '../../music-engine/audio/musicEngineAudio';
@@ -34,6 +34,19 @@ function mapElementToPiece(el: RhythmPattern['events'][number]['element']): Drum
 
 export const RhythmDiagram: React.FC<RhythmDiagramProps> = ({ rhythm }) => {
   const [isPlaying, setIsPlaying] = useState(false);
+  const isPlayingRef = useRef(false);
+
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  useEffect(() => {
+    return () => {
+      if (isPlayingRef.current) {
+        stopMusicEnginePlayback();
+      }
+    };
+  }, []);
 
   const handlePlayRhythm = () => {
     if (isPlaying) {

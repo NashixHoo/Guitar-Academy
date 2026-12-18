@@ -9,7 +9,7 @@ import { getSemitoneIndex } from '../../core/notes/noteTheory';
 import { DRUM_ENGINE_CATALOG } from '../../instruments/bateria/bateriaEngine';
 import { BASS_TUNINGS, BassTuningId } from '../../instruments/baixo/baixoEngine';
 import { VIOLAO_TUNINGS, ViolaoTuningId } from '../../instruments/violao/violaoEngine';
-import { buildStyleProgressionInKey, getStyleDefinition } from '../../styles/stylesCatalog';
+import { buildStyleProgressionInKey, getStyleDefinition, getStyleProgressionTonality } from '../../styles/stylesCatalog';
 import { buildCoherentMusicalPhrase, formatPhraseAsTablature } from '../phrase-builder/phraseBuilder';
 
 export interface SoloGeneratorRequest {
@@ -39,7 +39,12 @@ export function generateMusicalSoloOrPhrase(req: SoloGeneratorRequest): Generate
       ? transposeProgressionSymbols(rawProgression, req.transposeSemitones)
       : rawProgression;
 
-  const analysis = analyzeProgression(progression, req.key);
+  const styleTonality = getStyleProgressionTonality(req.styleId, 0);
+  const analysis = analyzeProgression(
+    progression,
+    req.key,
+    styleTonality === 'menor' ? 'menor_natural' : 'maior'
+  );
   const bpm = req.bpm ?? Math.round(((style?.typicalBpmRange[0] ?? 90) + (style?.typicalBpmRange[1] ?? 120)) / 2);
   const timeSignature = req.timeSignature || style?.typicalTimeSignatures[0] || '4/4';
 
@@ -147,9 +152,7 @@ export function generateMusicalSoloOrPhrase(req: SoloGeneratorRequest): Generate
   const lastStep = allSteps[allSteps.length - 1];
   if (lastStep && finalMeasureTargets.length > 0) {
     const landsOnTarget = finalMeasureTargets.some((t) => getSemitoneIndex(t) === getSemitoneIndex(lastStep.note));
-    if (!landsOnTarget) {
-      lastStep.isChordTarget = true;
-    }
+    lastStep.isChordTarget = landsOnTarget;
   }
 
   return {

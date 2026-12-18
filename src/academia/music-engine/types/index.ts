@@ -107,6 +107,15 @@ export interface MusicChordFormula {
   compatibleScaleIds: string[];
 }
 
+export interface ParsedChordComponents {
+  raw: string;
+  root: string;
+  quality: MusicChordQualityId | 'unsupported';
+  extensions: string[];
+  alterations: string[];
+  bass?: string;
+}
+
 export interface CalculatedChord {
   symbol: string;
   root: string;
@@ -122,6 +131,9 @@ export interface CalculatedChord {
   degrees: string[];
   notesWithOctave: string[];
   frequenciesHz: number[];
+  isSupported?: boolean;
+  parseError?: string;
+  parsedComponents?: ParsedChordComponents;
 }
 
 export type TonalFunction = 'tonica' | 'subdominante' | 'dominante' | 'secundaria' | 'emprestimo';
@@ -326,6 +338,8 @@ export interface MusicalStyleDefinition {
   id: string;
   namePt: string;
   category: 'brasileiro' | 'jazz_blues_soul' | 'rock_metal' | 'pop_worship_country';
+  tonality: 'maior' | 'menor' | 'modal';
+  progressionTonalities?: ('maior' | 'menor' | 'modal')[];
   typicalBpmRange: [number, number];
   typicalTimeSignatures: string[];
   harmonicTraits: string[];

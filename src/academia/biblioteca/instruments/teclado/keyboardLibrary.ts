@@ -12,6 +12,7 @@ import {
   generateHarmonicField,
   MUSIC_CHORD_FORMULAS,
   MUSIC_SCALES_CATALOG,
+  parseChordSymbolToCalculated,
 } from '../../../music-engine/core/music-theory';
 import {
   generateKeyboardChordVoicings,
@@ -228,7 +229,9 @@ export function buildKeyboardStudiesCatalog(): KeyboardStudyUnit[] {
   // 3. Harmonic Fields (Maior e Menor)
   ['C', 'G', 'D', 'F', 'Bb', 'A', 'E'].forEach((key) => {
     const field = generateHarmonicField(key, 'maior', 'tetrades');
-    const rootsFreq = field.degrees.flatMap((d) => calculateChord(d.root, d.qualityId, { baseOctave: 4 }).frequenciesHz.slice(0, 1));
+    const fieldChords = field.degrees.map((d) => calculateChord(d.root, d.qualityId, { baseOctave: 4 }));
+    const rootsFreq = fieldChords.flatMap((c) => c.frequenciesHz.slice(0, 1));
+    const playableRootNotes = fieldChords.map((c) => c.notesWithOctave[0]).filter(Boolean);
     units.push({
       id: `kb-hf-${key}-maior`,
       kind: 'campo_harmonico',
@@ -236,7 +239,7 @@ export function buildKeyboardStudiesCatalog(): KeyboardStudyUnit[] {
       key,
       level: 'intermediario',
       summary: field.degrees.map((d) => `${d.roman}:${d.chordSymbol}`).join(' • '),
-      notesWithOctave: field.degrees.map((d) => `${d.chordSymbol}`),
+      notesWithOctave: playableRootNotes,
       frequenciesHz: rootsFreq,
       harmonicField: field,
     });
@@ -246,11 +249,26 @@ export function buildKeyboardStudiesCatalog(): KeyboardStudyUnit[] {
   MUSICAL_STYLES_CATALOG.forEach((style, idx) => {
     const key = ['C', 'G', 'D', 'F', 'Bb', 'A'][idx % 6];
     const prog = buildStyleProgressionInKey(style.id, key);
-    const voicingSeq = prog.flatMap((sym) => {
-      const rootGuess = sym.match(/^([A-G][#b]?)/)?.[1] || key;
-      const vs = generateKeyboardChordVoicings(rootGuess, style.category === 'rock_metal' ? 'power' : 'maj7', '61');
-      return vs[0]?.frequenciesHz.slice(0, 3) || calculateChord(rootGuess, 'major', { baseOctave: 4 }).frequenciesHz;
+    const voicingEntries = prog.map((sym) => {
+      const parsed = parseChordSymbolToCalculated(sym, 4);
+      const chordRoot = parsed.isSupported === false ? (sym.match(/^([A-G][#b]?)/)?.[1] || key) : parsed.root;
+      const chordQuality: MusicChordQualityId = parsed.isSupported === false ? 'major' : parsed.qualityId;
+      const vs = generateKeyboardChordVoicings(chordRoot, chordQuality, '61', parsed.bassNote);
+      const chosen = vs[0];
+      if (chosen) {
+        return {
+          freqs: chosen.frequenciesHz,
+          notesWithOctave: [...chosen.leftHandNotes, ...chosen.rightHandNotes].map((n) => `${n.note}${n.octave}`),
+        };
+      }
+      const fallback = calculateChord(chordRoot, chordQuality, { baseOctave: 4, bassNote: parsed.bassNote });
+      return {
+        freqs: fallback.frequenciesHz,
+        notesWithOctave: fallback.notesWithOctave,
+      };
     });
+    const voicingSeq = voicingEntries.flatMap((e) => e.freqs);
+    const firstVoicingNotes = voicingEntries[0]?.notesWithOctave || [];
     units.push({
       id: `kb-comp-${style.id}`,
       kind: 'acompanhamento',
@@ -259,7 +277,7 @@ export function buildKeyboardStudiesCatalog(): KeyboardStudyUnit[] {
       styleId: style.id,
       level: style.id === 'jazz' || style.id === 'fusion' ? 'avancado' : 'intermediario',
       summary: `${style.instrumentApplications.teclado.focus} — ${style.instrumentApplications.teclado.voicingOrGrooveHint}`,
-      notesWithOctave: prog,
+      notesWithOctave: firstVoicingNotes,
       frequenciesHz: voicingSeq,
     });
   });

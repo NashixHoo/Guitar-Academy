@@ -161,7 +161,7 @@ export function getGuitarTechniqueLibraryRiffs(): GuitarRiffOrPhraseSpec[] {
       technique: 'bend',
       tuningId: 'standard',
       bpm: 88,
-      notes: ['D', 'E', 'G', 'A', 'C', 'A'],
+      notes: ['C', 'D', 'E', 'G', 'A', 'C', 'A', 'G'],
       tablatureText:
         'e|----------------5--8p5----------|\nB|----------5--8---------8~-------|\nG|--5--7b9------------------------|\nD|--------------------------------|\nA|--------------------------------|\nE|--------------------------------|',
       description: 'Bend de 1 tom na 3ª corda (D→E) resolvendo na tônica (A) com vibrato controlado.',
@@ -215,8 +215,8 @@ export function getGuitarTechniqueLibraryRiffs(): GuitarRiffOrPhraseSpec[] {
       bpm: 100,
       notes: ['C', 'E', 'G'],
       tablatureText:
-        'e|--12t5h8--12t5h8--15t5h8--12t5h8--|\nB|----------------------------------|',
-      description: 'Tapping de mão direita nas casas 12 e 15 combinando pull-off e hammer-on.',
+        'e|--12t3h8--12t3h8--15t8h12--12t3h8--|\nB|-----------------------------------|',
+      description: 'Tapping de mão direita nas casas 12 (E) e 15 (G) sobre a tríade de C (G-C-E) com pull-off e hammer-on.',
     },
   ];
 }

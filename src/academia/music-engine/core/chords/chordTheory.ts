@@ -3,6 +3,7 @@ import {
   CalculatedChord,
   MusicChordFormula,
   MusicChordQualityId,
+  ParsedChordComponents,
 } from '../../types';
 import {
   getSemitoneIndex,
@@ -434,61 +435,234 @@ const SUFFIX_ALIAS_MAP: Record<string, MusicChordQualityId> = {
   '5': 'power',
   dim: 'dim',
   '°': 'dim',
+  'º': 'dim',
   aug: 'aug',
   '+': 'aug',
   sus2: 'sus2',
   sus4: 'sus4',
+  sus: 'sus4',
   '7sus4': '7sus4',
+  '7sus': '7sus4',
   '6': '6',
   m6: 'm6',
+  min6: 'm6',
+  '-6': 'm6',
   '6/9': '6/9',
   '69': '6/9',
   maj7: 'maj7',
   '7M': 'maj7',
+  '7m+': 'maj7',
   M7: 'maj7',
   'Δ': 'maj7',
+  'Δ7': 'maj7',
   m7: 'm7',
+  min7: 'm7',
   '-7': 'm7',
   '7': '7',
+  dom7: '7',
   m7b5: 'm7b5',
   'm7(b5)': 'm7b5',
+  'm7-5': 'm7b5',
   'ø': 'm7b5',
   'ø7': 'm7b5',
   dim7: 'dim7',
   '°7': 'dim7',
+  'º7': 'dim7',
   mMaj7: 'mMaj7',
+  mmaj7: 'mMaj7',
   'm(maj7)': 'mMaj7',
+  'm(7M)': 'mMaj7',
   m7M: 'mMaj7',
+  '-maj7': 'mMaj7',
+  '-7M': 'mMaj7',
   'maj7#5': 'maj7#5',
   'maj7(#5)': 'maj7#5',
   '7M#5': 'maj7#5',
+  '7M(#5)': 'maj7#5',
+  '+maj7': 'maj7#5',
   add9: 'add9',
+  '(add9)': 'add9',
   add11: 'add11',
   '9': '9',
   maj9: 'maj9',
   '9M': 'maj9',
+  'maj7(9)': 'maj9',
   m9: 'm9',
+  min9: 'm9',
+  '-9': 'm9',
   '11': '11',
   m11: 'm11',
+  min11: 'm11',
   maj11: 'maj11',
   '13': '13',
   m13: 'm13',
+  min13: 'm13',
   maj13: 'maj13',
   '7alt': '7alt',
+  alt: '7alt',
+  '7(alt)': '7alt',
   '7b9': '7b9',
   '7(b9)': '7b9',
+  '7-9': '7b9',
   '7#9': '7#9',
   '7(#9)': '7#9',
+  '7+9': '7#9',
   '7#11': '7#11',
   '7(#11)': '7#11',
+  '7+11': '7#11',
   '7b13': '7b13',
   '7(b13)': '7b13',
+  '7-13': '7b13',
   '7#5': '7#5',
   '7(#5)': '7#5',
+  '7+5': '7#5',
+  '7+': '7#5',
+  '+7': '7#5',
+  aug7: '7#5',
   '7b5': '7b5',
   '7(b5)': '7b5',
+  '7-5': '7b5',
   quartal: 'quartal',
 };
+
+const PT_OR_INTL_ROOT_REGEX = /^(D[oó]|R[eé]|Mi|F[aá]|Sol|L[aá]|Si|[A-Ga-g])([#b]?)(.*)$/;
+const VALID_NOTE_TOKEN_REGEX = /^(D[oó]|R[eé]|Mi|F[aá]|Sol|L[aá]|Si|[A-G])([#b]?)$/i;
+
+export class UnsupportedChordError extends Error {
+  public readonly rawSymbol: string;
+
+  constructor(rawSymbol: string, message?: string) {
+    super(message || `Fórmula de acorde não suportada: "${rawSymbol}"`);
+    this.name = 'UnsupportedChordError';
+    this.rawSymbol = rawSymbol;
+  }
+}
+
+export type ChordParseResult =
+  | {
+      ok: true;
+      isSupported: true;
+      chord: CalculatedChord;
+      components: ParsedChordComponents;
+    }
+  | {
+      ok: false;
+      isSupported: false;
+      rawSymbol: string;
+      error: string;
+    };
+
+function extractExtensionsAndAlterations(
+  suffix: string,
+  qualityId: MusicChordQualityId
+): { extensions: string[]; alterations: string[] } {
+  const extensions: string[] = [];
+  const alterations: string[] = [];
+
+  if (qualityId === '6/9') {
+    extensions.push('6', '9');
+  } else {
+    const extMatches = suffix.match(/(?<![b#-])(6|7M|maj7|7|9|11|13)/g);
+    if (extMatches) {
+      extMatches.forEach((m) => {
+        if (!extensions.includes(m)) extensions.push(m);
+      });
+    }
+  }
+
+  if (qualityId === '7alt' || /alt/i.test(suffix)) {
+    alterations.push('alt');
+  }
+  const altMatches = suffix.match(/(b5|#5|b9|#9|#11|b13)/g);
+  if (altMatches) {
+    altMatches.forEach((m) => {
+      if (!alterations.includes(m)) alterations.push(m);
+    });
+  }
+
+  return { extensions, alterations };
+}
+
+function resolveSuffixQuality(rawSuffix: string): MusicChordQualityId | null {
+  const suffix = rawSuffix.trim();
+  if (SUFFIX_ALIAS_MAP[suffix]) {
+    return SUFFIX_ALIAS_MAP[suffix];
+  }
+
+  // Compound altered dominants like 7(b9,#9), 7(b9,b13), 7(#5,#9), 7(b5,b9), 7b9#5
+  const normalizedCompact = suffix.replace(/[(),\s]/g, '');
+  if (SUFFIX_ALIAS_MAP[normalizedCompact]) {
+    return SUFFIX_ALIAS_MAP[normalizedCompact];
+  }
+
+  const altDominantMatch = normalizedCompact.match(/^7((?:b5|#5|b9|#9|#11|b13)+)$/);
+  if (altDominantMatch) {
+    const tokens = altDominantMatch[1].match(/(b5|#5|b9|#9|#11|b13)/g) || [];
+    if (tokens.length >= 2) {
+      return '7alt';
+    }
+  }
+
+  return null;
+}
+
+export function parseChordComponents(symbol: string): ParsedChordComponents | null {
+  const clean = symbol.trim();
+  if (!clean) return null;
+
+  // Preserve 6/9 (never interpret "/9" inside "6/9" as an alternative bass)
+  const slashProtected = clean.replace(/6\/9/g, '6__9');
+  const slashIdx = slashProtected.lastIndexOf('/');
+  const leftRaw = slashIdx >= 0 ? slashProtected.slice(0, slashIdx) : slashProtected;
+  const bassRaw = slashIdx >= 0 ? slashProtected.slice(slashIdx + 1).trim() : undefined;
+  const leftPart = leftRaw.replace(/6__9/g, '6/9').trim();
+
+  if (slashIdx >= 0 && (!bassRaw || !VALID_NOTE_TOKEN_REGEX.test(bassRaw))) {
+    return null;
+  }
+
+  const match = leftPart.match(PT_OR_INTL_ROOT_REGEX);
+  if (!match) {
+    return null;
+  }
+
+  // Guard against lowercase Portuguese accidental ambiguities such as "minor" matching "Mi"+"nor"
+  const rawRootToken = `${match[1]}${match[2] || ''}`;
+  const rawSuffix = (match[3] || '').trim();
+  const root = normalizeNoteName(rawRootToken);
+
+  try {
+    getSemitoneIndex(root);
+  } catch {
+    return null;
+  }
+
+  const qualityId = resolveSuffixQuality(rawSuffix);
+  if (!qualityId) {
+    return null;
+  }
+
+  let bass: string | undefined;
+  if (bassRaw) {
+    bass = normalizeNoteName(bassRaw);
+    try {
+      getSemitoneIndex(bass);
+    } catch {
+      return null;
+    }
+  }
+
+  const { extensions, alterations } = extractExtensionsAndAlterations(rawSuffix, qualityId);
+
+  return {
+    raw: clean,
+    root,
+    quality: qualityId,
+    extensions,
+    alterations,
+    bass,
+  };
+}
 
 export function calculateChord(
   rootInput: string,
@@ -526,7 +700,8 @@ export function calculateChord(
 
   const explicitBass = options?.bassNote ? normalizeNoteName(options.bassNote) : undefined;
   const bassNote = explicitBass || orderedNotes[0];
-  const isSlashChord = Boolean(explicitBass && getSemitoneIndex(explicitBass) !== rootSemi);
+  const explicitBassSemi = explicitBass ? getSemitoneIndex(explicitBass) : undefined;
+  const isSlashChord = Boolean(explicitBass && explicitBassSemi !== rootSemi);
 
   const symbolBase = `${root}${formula.symbolSuffix}`;
   const symbol = isSlashChord
@@ -538,14 +713,24 @@ export function calculateChord(
   const startMidi = noteToMidi(`${root}${baseOctave}`);
   const midis: number[] = [];
 
-  if (isSlashChord && explicitBass) {
-    const bassMidi = noteToMidi(`${explicitBass}${baseOctave - 1}`);
+  if (isSlashChord && explicitBass && explicitBassSemi !== undefined) {
+    // Place the explicit slash bass directly in the lowest octave below root without duplicating that pitch class in upper close voices
+    let bassMidi = baseOctave * 12 + explicitBassSemi;
+    while (bassMidi >= startMidi) bassMidi -= 12;
     midis.push(bassMidi);
-  }
 
-  orderedIntervals.forEach((semi) => {
-    midis.push(startMidi + semi);
-  });
+    orderedIntervals.forEach((semi) => {
+      const upperMidi = startMidi + semi;
+      if (upperMidi % 12 === explicitBassSemi) {
+        return; // Avoid artificial duplication of the 3rd/5th/7th already sounded in the bass
+      }
+      midis.push(upperMidi);
+    });
+  } else {
+    orderedIntervals.forEach((semi) => {
+      midis.push(startMidi + semi);
+    });
+  }
 
   const notesWithOctave = midis.map((midi) => {
     const s = ((midi % 12) + 12) % 12;
@@ -570,28 +755,68 @@ export function calculateChord(
     degrees: orderedDegrees,
     notesWithOctave,
     frequenciesHz,
+    isSupported: true,
   };
 }
 
-export function parseChordSymbolToCalculated(symbol: string, baseOctave = 3): CalculatedChord {
-  const clean = symbol.trim();
-  const tokenized = clean.replace(/6\/9/g, '6__9');
-  const slashIdx = tokenized.lastIndexOf('/');
-  const leftRaw = slashIdx >= 0 ? tokenized.slice(0, slashIdx) : tokenized;
-  const bassRaw = slashIdx >= 0 ? tokenized.slice(slashIdx + 1) : undefined;
-  const leftPart = leftRaw.replace(/6__9/g, '6/9');
-
-  const match = leftPart.match(/^(D[oó]|R[eé]|Mi|F[aá]|Sol|L[aá]|Si|[A-Ga-g])([#b]?)(.*)$/i);
-  if (!match) {
-    return calculateChord('C', 'major', { baseOctave });
+export function tryParseChordSymbol(symbol: string, baseOctave = 3): ChordParseResult {
+  const components = parseChordComponents(symbol);
+  if (!components || components.quality === 'unsupported') {
+    return {
+      ok: false,
+      isSupported: false,
+      rawSymbol: symbol,
+      error: `Fórmula de acorde desconhecida ou não suportada: "${symbol.trim()}"`,
+    };
   }
-  const root = normalizeNoteName(`${match[1]}${match[2] || ''}`);
-  const suffix = (match[3] || '').trim();
-  const qualityId = SUFFIX_ALIAS_MAP[suffix] || 'major';
-  return calculateChord(root, qualityId, {
-    bassNote: bassRaw ? normalizeNoteName(bassRaw) : undefined,
+
+  const chord = calculateChord(components.root, components.quality, {
+    bassNote: components.bass,
     baseOctave,
   });
+  chord.parsedComponents = components;
+  chord.isSupported = true;
+
+  return {
+    ok: true,
+    isSupported: true,
+    chord,
+    components,
+  };
+}
+
+export function parseChordSymbolStrict(symbol: string, baseOctave = 3): CalculatedChord {
+  const res = tryParseChordSymbol(symbol, baseOctave);
+  if (!res.ok) {
+    throw new UnsupportedChordError(symbol, res.error);
+  }
+  return res.chord;
+}
+
+export function parseChordSymbolToCalculated(symbol: string, baseOctave = 3): CalculatedChord {
+  const res = tryParseChordSymbol(symbol, baseOctave);
+  if (res.ok) {
+    return res.chord;
+  }
+
+  return {
+    symbol: symbol.trim(),
+    root: '',
+    rootPt: '',
+    qualityId: 'major',
+    namePt: 'Acorde não suportado',
+    bassNote: '',
+    isSlashChord: false,
+    inversionIndex: 0,
+    notes: [],
+    notesPt: [],
+    intervals: [],
+    degrees: [],
+    notesWithOctave: [],
+    frequenciesHz: [],
+    isSupported: false,
+    parseError: res.error,
+  };
 }
 
 export function identifyChordsFromNotes(notesInput: string[]): CalculatedChord[] {
@@ -606,10 +831,33 @@ export function identifyChordsFromNotes(notesInput: string[]): CalculatedChord[]
       const formulaModSet = new Set(formula.intervals.map((i) => (rSemi + i) % 12));
       const allInputInChord = Array.from(semitonesSet).every((s) => formulaModSet.has(s));
       const essentialsPresent = formula.essentialSemitones.every((e) => semitonesSet.has((rSemi + e) % 12));
-      if (allInputInChord && essentialsPresent) {
-        candidates.push(calculateChord(rootCandidate, formula.id));
+      if (!allInputInChord || !essentialsPresent) continue;
+
+      // Eliminate false positives for 7alt: require altered tensions (at least 2 altered tensions including b9/#9, or b5 + #5)
+      if (formula.id === '7alt') {
+        const presentAlteredTensions = formula.tensionSemitones.filter((t) =>
+          semitonesSet.has((rSemi + t) % 12)
+        );
+        const hasAlteredNinth =
+          presentAlteredTensions.includes(1) || presentAlteredTensions.includes(3);
+        const hasBothAlteredFifths =
+          presentAlteredTensions.includes(6) && presentAlteredTensions.includes(8);
+        if (presentAlteredTensions.length < 2 || (!hasAlteredNinth && !hasBothAlteredFifths)) {
+          continue;
+        }
       }
+
+      candidates.push(calculateChord(rootCandidate, formula.id));
     }
   }
-  return candidates;
+
+  const firstInputSemi = getSemitoneIndex(notesInput[0]);
+  return candidates.sort((a, b) => {
+    const aExactLen = a.notes.length === semitonesSet.size ? 0 : 1;
+    const bExactLen = b.notes.length === semitonesSet.size ? 0 : 1;
+    if (aExactLen !== bExactLen) return aExactLen - bExactLen;
+    const aRootFirst = getSemitoneIndex(a.root) === firstInputSemi ? 0 : 1;
+    const bRootFirst = getSemitoneIndex(b.root) === firstInputSemi ? 0 : 1;
+    return aRootFirst - bRootFirst;
+  });
 }

@@ -79,6 +79,9 @@ export function transposeProgressionSymbols(
 ): string[] {
   return chords.map((symbol) => {
     const parsed = parseChordSymbolToCalculated(symbol);
+    if (parsed.isSupported === false || !parsed.root) {
+      return symbol;
+    }
     const newRootSemi = getSemitoneIndex(parsed.root) + semitones;
     const useFlat = targetPreferFlats ?? shouldPreferFlats(semitoneToNoteName(newRootSemi, true), 'auto');
     const newRoot = semitoneToNoteName(newRootSemi, useFlat);
@@ -100,12 +103,24 @@ export function analyzeProgression(
   mode: 'maior' | 'menor_natural' = 'maior'
 ): ProgressionAnalysisResult {
   const firstParsed = parseChordSymbolToCalculated(progressionChords[0] || 'C');
-  const key = normalizeNoteName(keyInput || firstParsed.root);
+  const fallbackKey = firstParsed.isSupported !== false && firstParsed.root ? firstParsed.root : 'C';
+  const key = normalizeNoteName(keyInput || fallbackKey);
   const field = generateHarmonicField(key, mode, 'tetrades');
   const keySemi = getSemitoneIndex(key);
 
   const measures: ProgressionStepAnalysis[] = progressionChords.map((symbol, index) => {
     const chord = parseChordSymbolToCalculated(symbol);
+    if (chord.isSupported === false || !chord.root) {
+      return {
+        measureNumber: index + 1,
+        chord,
+        romanNumeral: '?',
+        tonalFunction: 'secundaria',
+        compatibleScales: [],
+        targetNotes: [],
+      };
+    }
+
     const matchedDegree = field.degrees.find(
       (deg) => getSemitoneIndex(deg.root) === getSemitoneIndex(chord.root)
     );

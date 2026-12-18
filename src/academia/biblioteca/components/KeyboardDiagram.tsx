@@ -1,4 +1,5 @@
 import React from 'react';
+import { getSemitoneIndex } from '../../music-engine/core/notes/noteTheory';
 
 interface KeyboardDiagramProps {
   notes: string[];
@@ -7,6 +8,8 @@ interface KeyboardDiagramProps {
 }
 
 export const KeyboardDiagram: React.FC<KeyboardDiagramProps> = ({ notes, bassNote, inversionName }) => {
+  const noteSemitones = new Set(notes.map((n) => getSemitoneIndex(n)));
+  const bassSemitone = bassNote ? getSemitoneIndex(bassNote) : null;
   // 2 oitavas de teclas brancas e pretas para representação realista
   const whiteKeys = [
     { note: 'C', octave: 4 },
@@ -55,8 +58,9 @@ export const KeyboardDiagram: React.FC<KeyboardDiagramProps> = ({ notes, bassNot
         <svg viewBox="0 0 315 140" className="w-full max-w-[420px] h-auto select-none">
           {/* Teclas Brancas */}
           {whiteKeys.map((wk, idx) => {
-            const isHighlighted = notes.includes(wk.note);
-            const isBass = wk.note === bassNote && idx < 7; // prioriza o registro mais grave para o baixo
+            const semi = getSemitoneIndex(wk.note);
+            const isHighlighted = noteSemitones.has(semi);
+            const isBass = bassSemitone !== null && semi === bassSemitone && idx < 7; // prioriza o registro mais grave para o baixo
             return (
               <g key={`w-${wk.note}-${wk.octave}-${idx}`}>
                 <rect
@@ -105,7 +109,9 @@ export const KeyboardDiagram: React.FC<KeyboardDiagramProps> = ({ notes, bassNot
             { note: 'G#', x: 262.5 },
             { note: 'A#', x: 285 },
           ].map((bk, bIdx) => {
-            const isHighlighted = notes.includes(bk.note);
+            const semi = getSemitoneIndex(bk.note);
+            const isHighlighted = noteSemitones.has(semi);
+            const isBass = bassSemitone !== null && semi === bassSemitone && bIdx < 5;
             return (
               <rect
                 key={`b-${bk.note}-${bIdx}`}
@@ -113,7 +119,7 @@ export const KeyboardDiagram: React.FC<KeyboardDiagramProps> = ({ notes, bassNot
                 y="10"
                 width="14"
                 height="75"
-                fill={isHighlighted ? '#7B1E2B' : '#25252A'}
+                fill={isBass ? '#B52A3A' : isHighlighted ? '#7B1E2B' : '#25252A'}
                 stroke="#1A1A20"
                 strokeWidth="1"
                 rx="1.5"

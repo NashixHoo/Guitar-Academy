@@ -55,7 +55,7 @@ const MODE_TEMPLATES: Record<HarmonicMode, DegreeSpec[]> = {
     { semitone: 5, romanTriad: 'IV', romanTetrad: 'IV7(#11)', triadQuality: 'major', tetradQuality: '7#11', tonalFunction: 'subdominante', modeSuggestion: 'Lídio Dominante', scaleId: 'lydian_dominant' },
     { semitone: 7, romanTriad: 'V', romanTetrad: 'V7', triadQuality: 'major', tetradQuality: '7', tonalFunction: 'dominante', modeSuggestion: 'Mixolídio b6', scaleId: 'mixolydian' },
     { semitone: 9, romanTriad: 'viº', romanTetrad: 'viø7', triadQuality: 'dim', tetradQuality: 'm7b5', tonalFunction: 'subdominante', modeSuggestion: 'Lócrio #2', scaleId: 'locrian' },
-    { semitone: 11, romanTriad: 'viiº', romanTetrad: 'vii7alt', triadQuality: 'dim', tetradQuality: '7alt', tonalFunction: 'dominante', modeSuggestion: 'Alterado (Super Lócrio)', scaleId: 'altered' },
+    { semitone: 11, romanTriad: 'viiº', romanTetrad: 'viiø7', triadQuality: 'dim', tetradQuality: 'm7b5', tonalFunction: 'dominante', modeSuggestion: 'Alterado (Super Lócrio) / Meio-Diminuto', scaleId: 'altered' },
   ],
 };
 

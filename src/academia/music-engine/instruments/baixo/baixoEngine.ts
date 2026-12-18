@@ -78,31 +78,37 @@ export function getBassScalePositions(
 
 interface BassMovablePattern {
   qualities: MusicChordQualityId[];
-  rootStringFromTop: 0 | 1 | 2; // 0 = lowest string pair, 1 = next pair, etc.
-  offsets: (number | null)[];   // length 3 or 4 applied from baseStringIdx
+  rootStringFromTop: 0 | 1 | 2 | 3; // relative index inside the 4-string band (0 = lowest in band)
+  offsets: (number | null)[];       // length 4 applied from baseStringIdx relative to root anchor
   fingers: number[];
   voicingTag: ValidatedFretboardChord['voicingTag'];
   inversion: string;
 }
 
-// Geometries valid on consecutive 4ths strings (E-A-D-G and B-E-A-D-G top 4)
+// Geometries valid on consecutive 4ths strings (E-A-D-G and B-E-A-D / E-A-D-G in 5-string)
 const BASS_4THS_TEMPLATES: BassMovablePattern[] = [
   // Power structures (R + 5)
   { qualities: ['power'], rootStringFromTop: 0, offsets: [0, 2, 2, null], fingers: [1, 3, 4, 0], voicingTag: 'power', inversion: 'Fundamental (Power R-5-8)' },
   { qualities: ['power'], rootStringFromTop: 0, offsets: [0, 2, null, null], fingers: [1, 3, 0, 0], voicingTag: 'power', inversion: 'Fundamental (Bicorde R-5)' },
   { qualities: ['power'], rootStringFromTop: 1, offsets: [null, 0, 2, 2], fingers: [0, 1, 3, 4], voicingTag: 'power', inversion: 'Fundamental (Power agudo)' },
 
-  // Major triads (R-5-10th and close R-3-5)
+  // Major triads (Fundamental, 1ª Inversão, 2ª Inversão across string bands)
   { qualities: ['major'], rootStringFromTop: 0, offsets: [0, 2, null, 1], fingers: [1, 4, 0, 2], voicingTag: 'triade', inversion: 'Fundamental (R-5-10ª)' },
   { qualities: ['major'], rootStringFromTop: 0, offsets: [0, -1, -3, null], fingers: [4, 3, 1, 0], voicingTag: 'triade', inversion: 'Fundamental fechada' },
   { qualities: ['major'], rootStringFromTop: 1, offsets: [null, 0, -1, -3], fingers: [0, 4, 3, 1], voicingTag: 'triade', inversion: 'Fundamental (cordas agudas)' },
-  { qualities: ['major'], rootStringFromTop: 0, offsets: [2, 0, 0, null], fingers: [4, 1, 1, 0], voicingTag: 'inversao', inversion: '1ª Inversão (baixo na 3ª)' },
+  { qualities: ['major'], rootStringFromTop: 2, offsets: [2, 0, 0, null], fingers: [4, 1, 1, 0], voicingTag: 'inversao', inversion: '1ª Inversão (baixo na 3ª)' },
+  { qualities: ['major'], rootStringFromTop: 3, offsets: [null, 2, 0, 0], fingers: [0, 4, 1, 1], voicingTag: 'inversao', inversion: '1ª Inversão aguda (baixo na 3ª)' },
+  { qualities: ['major'], rootStringFromTop: 1, offsets: [0, 0, -1, null], fingers: [2, 3, 1, 0], voicingTag: 'inversao', inversion: '2ª Inversão (baixo na 5ª)' },
+  { qualities: ['major'], rootStringFromTop: 2, offsets: [null, 0, 0, -1], fingers: [0, 2, 3, 1], voicingTag: 'inversao', inversion: '2ª Inversão aguda (baixo na 5ª)' },
 
-  // Minor triads
+  // Minor triads (Fundamental, 1ª Inversão, 2ª Inversão)
   { qualities: ['minor'], rootStringFromTop: 0, offsets: [0, 2, null, 0], fingers: [1, 4, 0, 2], voicingTag: 'triade', inversion: 'Fundamental (R-5-b10ª)' },
   { qualities: ['minor'], rootStringFromTop: 0, offsets: [0, -2, -3, null], fingers: [4, 2, 1, 0], voicingTag: 'triade', inversion: 'Fundamental fechada' },
   { qualities: ['minor'], rootStringFromTop: 1, offsets: [null, 0, -2, -3], fingers: [0, 4, 2, 1], voicingTag: 'triade', inversion: 'Fundamental (cordas agudas)' },
-  { qualities: ['minor'], rootStringFromTop: 0, offsets: [1, 0, 0, null], fingers: [3, 1, 1, 0], voicingTag: 'inversao', inversion: '1ª Inversão (baixo na b3ª)' },
+  { qualities: ['minor'], rootStringFromTop: 2, offsets: [1, 0, 0, null], fingers: [3, 1, 1, 0], voicingTag: 'inversao', inversion: '1ª Inversão (baixo na b3ª)' },
+  { qualities: ['minor'], rootStringFromTop: 3, offsets: [null, 1, 0, 0], fingers: [0, 3, 1, 1], voicingTag: 'inversao', inversion: '1ª Inversão aguda (baixo na b3ª)' },
+  { qualities: ['minor'], rootStringFromTop: 1, offsets: [0, 0, -2, null], fingers: [3, 4, 1, 0], voicingTag: 'inversao', inversion: '2ª Inversão (baixo na 5ª)' },
+  { qualities: ['minor'], rootStringFromTop: 2, offsets: [null, 0, 0, -2], fingers: [0, 3, 4, 1], voicingTag: 'inversao', inversion: '2ª Inversão aguda (baixo na 5ª)' },
 
   // Dim / Aug / Sus2 / Sus4 triads
   { qualities: ['dim'], rootStringFromTop: 0, offsets: [0, 1, null, 0], fingers: [1, 3, 0, 2], voicingTag: 'triade', inversion: 'Fundamental (R-b5-b10)' },
@@ -195,14 +201,10 @@ export function generateBassChordVoicings(
   // 1. Apply 4ths-based movable bass templates (shifting onto E..G for standard-4 or B..D / E..G for standard-5)
   const bandOffsets = tuning.stringsCount === 5 ? [0, 1] : [0];
   for (const band of bandOffsets) {
-    if (tuningId === 'drop-d-4' && band === 0) continue; // handled below for D1 bottom string
     for (const tpl of BASS_4THS_TEMPLATES) {
+      if (tuningId === 'drop-d-4' && band === 0 && tpl.offsets[0] !== null) continue;
       if (!tpl.qualities.includes(qualityId)) continue;
-      // For inversion template, root is on string index 2 instead of 0
-      const targetStrIdx =
-        tpl.voicingTag === 'inversao'
-          ? band + 2
-          : band + tpl.rootStringFromTop;
+      const targetStrIdx = band + tpl.rootStringFromTop;
       if (targetStrIdx >= tuning.stringsCount) continue;
 
       const openSemi = getSemitoneIndex(tuning.strings[targetStrIdx]);
@@ -284,12 +286,14 @@ export function buildBassLineForProgression(
   let prevMidi = noteToMidi(tuning.strings[0]) + 3;
 
   progression.forEach((chordSymbol, measureIdx) => {
-    const chord = parseChordSymbolToCalculated(chordSymbol, 2);
+    const parsedChord = parseChordSymbolToCalculated(chordSymbol, 2);
+    const chord = parsedChord.isSupported !== false && parsedChord.root ? parsedChord : calculateChord('C', 'major', { baseOctave: 2 });
     const rootSemi = getSemitoneIndex(chord.root);
     const thirdSemi = getSemitoneIndex(chord.notes[1] || chord.root);
     const fifthSemi = getSemitoneIndex(chord.notes[2] || chord.root);
     const seventhSemi = getSemitoneIndex(chord.notes[3] || chord.root);
-    const nextChord = parseChordSymbolToCalculated(progression[(measureIdx + 1) % progression.length], 2);
+    const parsedNext = parseChordSymbolToCalculated(progression[(measureIdx + 1) % progression.length], 2);
+    const nextChord = parsedNext.isSupported !== false && parsedNext.root ? parsedNext : chord;
     const nextRootSemi = getSemitoneIndex(nextChord.root);
     const chromaticApproachSemi = (nextRootSemi + 11) % 12; // half-step below next root
 

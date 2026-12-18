@@ -8,6 +8,7 @@ import {
 import { stepDurationMs } from '../core/rhythm/rhythmTheory';
 
 let activeTimers: number[] = [];
+let activeDrumNoiseNodes: Set<{ stop?: () => void; disconnect?: () => void }> = new Set();
 let loopStopRequested = false;
 
 function toAudioInstrument(instrument: MusicInstrumentId): AudioInstrumentType {
@@ -30,6 +31,13 @@ export function stopMusicEnginePlayback(): void {
   loopStopRequested = true;
   activeTimers.forEach((id) => window.clearTimeout(id));
   activeTimers = [];
+  activeDrumNoiseNodes.forEach((node) => {
+    try {
+      node.stop?.();
+      node.disconnect?.();
+    } catch {}
+  });
+  activeDrumNoiseNodes.clear();
   audioEngine.stopAllSounds();
 }
 
@@ -116,16 +124,52 @@ export function playGeneratedSolo(
     );
     return;
   }
-  const freqs = phrase.steps.map((s) => s.frequencyHz);
-  playNoteSequenceWithTempo(
-    freqs,
-    phrase.instrument,
-    bpmOverride ?? phrase.bpm,
-    slowFactor,
-    loop,
-    onStep,
-    onComplete
-  );
+
+  stopMusicEnginePlayback();
+  if (phrase.steps.length === 0) {
+    onComplete?.();
+    return;
+  }
+
+  loopStopRequested = false;
+  const effectiveBpm = Math.max(35, Math.round((bpmOverride ?? phrase.bpm) * slowFactor));
+  const msPerBeat = stepDurationMs(effectiveBpm, 1);
+  const audioInst = toAudioInstrument(phrase.instrument);
+  const firstBeat = phrase.steps[0].beatIndex ?? 0;
+
+  const scheduleCycle = () => {
+    if (loopStopRequested) return;
+    let totalBeats = 0;
+
+    phrase.steps.forEach((step, idx) => {
+      const relBeat = Math.max(0, (step.beatIndex ?? idx) - firstBeat);
+      const durBeats = Math.max(0.25, step.durationBeats || 1);
+      const startMs = Math.round(relBeat * msPerBeat);
+      const noteSec = Math.min(2.0, Math.max(0.14, (durBeats * msPerBeat) / 1000 * 0.92));
+      totalBeats = Math.max(totalBeats, relBeat + durBeats);
+
+      const tid = window.setTimeout(() => {
+        if (loopStopRequested) return;
+        audioEngine.playNote(step.frequencyHz, noteSec, step.isChordTarget ? 0.78 : 0.68, audioInst);
+        onStep?.(idx);
+      }, startMs);
+      activeTimers.push(tid);
+    });
+
+    const endTid = window.setTimeout(() => {
+      if (loopStopRequested) return;
+      if (loop) {
+        scheduleCycle();
+      } else {
+        onComplete?.();
+      }
+    }, Math.round(totalBeats * msPerBeat) + 80);
+    activeTimers.push(endTid);
+  };
+
+  void audioEngine.initAudio().then(() => {
+    scheduleCycle();
+  });
 }
 
 function triggerDrumPieceSound(piece: DrumPiece, velocity = 0.75): void {
@@ -195,6 +239,19 @@ function triggerDrumPieceSound(piece: DrumPiece, velocity = 0.75): void {
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
+    const trackedNode = {
+      stop: () => {
+        try { noise.stop(); } catch {}
+      },
+      disconnect: () => {
+        try { gain.disconnect(); } catch {}
+      },
+    };
+    activeDrumNoiseNodes.add(trackedNode);
+    noise.onended = () => {
+      activeDrumNoiseNodes.delete(trackedNode);
+      try { gain.disconnect(); } catch {}
+    };
     noise.start(now);
     noise.stop(now + durMap[piece] + 0.01);
   }

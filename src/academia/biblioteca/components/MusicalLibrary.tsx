@@ -36,6 +36,7 @@ import {
 import {
   playChordForInstrument,
   playNoteSequenceWithTempo,
+  stopMusicEnginePlayback,
 } from '../../music-engine/audio/musicEngineAudio';
 import {
   buildStyleProgressionInKey,
@@ -273,6 +274,16 @@ export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({
       setSelectedInstrument(initialInstrument);
     }
   }, [initialInstrument, initialGuitarTarget]);
+
+  useEffect(() => {
+    stopMusicEnginePlayback();
+  }, [selectedInstrument, libraryViewMode, bassSubTab, kbSubTab]);
+
+  useEffect(() => {
+    return () => {
+      stopMusicEnginePlayback();
+    };
+  }, []);
 
   const showFeedback = (msg: string) => {
     setToastMsg(msg);
@@ -1380,6 +1391,14 @@ export const MusicalLibrary: React.FC<MusicalLibraryProps> = ({
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#ECEAE4]">
                       {activeVoicing && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() => playChordForInstrument(activeVoicing.frequenciesHz, 'teclado', false)}
+                            className="px-3 py-1.5 rounded-xl bg-[#25252A] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            <span>Ouvir Acorde</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => playChordForInstrument(activeVoicing.frequenciesHz, 'teclado', true)}
